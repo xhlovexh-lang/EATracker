@@ -12,7 +12,7 @@ import {
   formatUtcMonthYear,
 } from "./status-engine";
 
-const DEFAULT_SITE_URL = "https://eatracker.clear-frames.com";
+const DEFAULT_SITE_URL = "https://eatrackers.com";
 
 export const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL ||
