@@ -2,12 +2,50 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { isLegacyGoneSlug } from "./lib/legacy-slugs";
 
+/** Apex canonical host (no www). Origin has no trailing slash. */
+export const CANONICAL_HOST = "eatrackers.com";
+export const CANONICAL_ORIGIN = `https://${CANONICAL_HOST}`;
+
+/**
+ * Hostnames that must 301 to {@link CANONICAL_ORIGIN} with path + query preserved.
+ * Vercel preview host `eatrackers.vercel.app` is handled in vercel.json (PRs #15/#16).
+ */
+export const LEGACY_REDIRECT_HOSTS = new Set([
+  "www.eatrackers.com",
+  "eatracker.clear-frames.com",
+  "www.eatracker.clear-frames.com",
+]);
+
+/** Normalize Host / X-Forwarded-Host (strip port, lowercase). */
+export function normalizeRequestHost(raw: string | null): string | null {
+  if (!raw) return null;
+  const host = raw.split(",")[0]?.trim().toLowerCase() ?? "";
+  if (!host) return null;
+  // Drop trailing port (e.g. eatrackers.com:443) but keep IPv6 brackets untouched — we only see DNS names.
+  return host.replace(/:\d+$/, "");
+}
+
+export function resolveIncomingHost(request: NextRequest): string | null {
+  return (
+    normalizeRequestHost(request.headers.get("x-forwarded-host")) ||
+    normalizeRequestHost(request.headers.get("host"))
+  );
+}
+
 /**
  * Fake SEED_GAMES demo slugs are permanently removed.
  * Next.js App Router has no first-class `gone()` yet, so this proxy returns
  * a real HTTP 410 (preferred over a 301-to-home for invented titles).
+ *
+ * Also 301s legacy / www hosts to the SEO primary origin (eatrackers.com).
  */
 export function proxy(request: NextRequest) {
+  const incomingHost = resolveIncomingHost(request);
+  if (incomingHost && LEGACY_REDIRECT_HOSTS.has(incomingHost)) {
+    const dest = new URL(request.nextUrl.pathname + request.nextUrl.search, CANONICAL_ORIGIN);
+    return NextResponse.redirect(dest, 301);
+  }
+
   const match = request.nextUrl.pathname.match(/^\/game\/([^/]+)\/?$/);
   if (!match) return NextResponse.next();
 
@@ -50,5 +88,9 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/game/:slug*"],
+  // Host redirects need broad coverage (include bare `/`); skip Next internals / common static assets.
+  matcher: [
+    "/",
+    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+  ],
 };
