@@ -209,10 +209,10 @@ export default async function HomePage() {
             >
               <Clock className="h-6 w-6 text-amber-400 mb-3" />
               <h3 className="text-base font-bold text-slate-100 group-hover:text-amber-300">
-                Longest in Early Access
+                Longest Early Access Games
               </h3>
               <p className="mt-1 text-xs text-slate-400 leading-relaxed">
-                Ranked by total days spent in Steam Early Access—distinguishing active veterans from stalled projects.
+                See the longest early access titles on Steam ranked by days in EA—and what game has been in Early Access the longest.
               </p>
               <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-amber-300">
                 View ranking <ArrowRight className="h-3.5 w-3.5" />

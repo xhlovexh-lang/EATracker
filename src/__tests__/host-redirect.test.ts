@@ -3,6 +3,8 @@ import {
   CANONICAL_HOST,
   CANONICAL_ORIGIN,
   LEGACY_REDIRECT_HOSTS,
+  PATH_ALIAS_REDIRECTS,
+  normalizeAliasPath,
   normalizeRequestHost,
 } from "../proxy";
 
@@ -31,5 +33,23 @@ describe("canonical host cutover helpers", () => {
     );
     expect(normalizeRequestHost(null)).toBeNull();
     expect(normalizeRequestHost("   ")).toBeNull();
+  });
+});
+
+describe("path alias redirects", () => {
+  it("maps /longest-early-access → /longest-early-access-games", () => {
+    expect(PATH_ALIAS_REDIRECTS["/longest-early-access"]).toBe(
+      "/longest-early-access-games"
+    );
+  });
+
+  it("normalizes trailing slashes for alias lookup", () => {
+    expect(normalizeAliasPath("/longest-early-access/")).toBe(
+      "/longest-early-access"
+    );
+    expect(normalizeAliasPath("/longest-early-access")).toBe(
+      "/longest-early-access"
+    );
+    expect(normalizeAliasPath("/")).toBe("/");
   });
 });

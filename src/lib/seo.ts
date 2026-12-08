@@ -87,6 +87,56 @@ const KSP2_EXTRA_FAQS: Array<{ question: string; answer: string }> = [
   },
 ];
 
+/** GSC intents for Baldi's Basics Plus — answers derived from live catalog fields. */
+function buildBaldiExtraFaqs(game: GameRecord): Array<{ question: string; answer: string }> {
+  const eaStart = formatUtcDate(game.eaStartDate);
+  const lastUpdateDate = formatUtcDate(getLastUpdateAt(game));
+  const stillInEa = game.isEarlyAccess
+    ? `Yes. ${game.name} is still tagged Early Access on Steam. It entered Early Access on ${eaStart}; last public Steam update we track was ${lastUpdateDate}. Status on this page reflects public Steam activity, not a studio claim.`
+    : `No. ${game.name} left Steam Early Access on ${formatUtcDate(game.leftEaAt)}.`;
+
+  const finishedAnswer = !game.isEarlyAccess
+    ? `${game.name} already left Steam Early Access on ${formatUtcDate(game.leftEaAt)}.`
+    : game.planned10TimingText || game.plannedEaDurationText || game.plannedEaEndDate
+      ? `Based on the Steam store Early Access section, the developer has mentioned ${
+          game.planned10TimingText
+            ? `a 1.0 timing of "${game.planned10TimingText}"`
+            : game.plannedEaDurationText
+              ? `an Early Access duration of about ${game.plannedEaDurationText}`
+              : `a planned end around ${formatUtcDate(game.plannedEaEndDate)}`
+        }. This is parsed public store copy, not a contractual commitment.`
+      : `The developer hasn't published a confirmed 1.0 finish date via structured Steam store metadata. Check recent announcements on this page and Steam for roadmap updates.`;
+
+  return [
+    {
+      question: "Is Baldi's Basics Plus still in Early Access?",
+      answer: stillInEa,
+    },
+    {
+      question: "When will Baldi's Basics Plus be finished?",
+      answer: finishedAnswer,
+    },
+  ];
+}
+
+/** GSC intent for Fraymakers — answer derived from live catalog fields. */
+function buildFraymakersExtraFaqs(
+  game: GameRecord
+): Array<{ question: string; answer: string }> {
+  const lastUpdateDate = formatUtcDate(getLastUpdateAt(game));
+  const adjusted = getAdjustedStatusLabel(game);
+  const answer = game.isEarlyAccess
+    ? `We don't label games as "dead." ${game.name} is still tagged Early Access on Steam. Last public Steam update we track: ${lastUpdateDate}. Our status is ${adjusted.label} based on public patch, build, and developer-post signals—not community rumors.`
+    : `${game.name} left Steam Early Access on ${formatUtcDate(game.leftEaAt)}. Our status still comes from public Steam activity signals, not a "dead game" claim.`;
+
+  return [
+    {
+      question: "Is Fraymakers dead?",
+      answer,
+    },
+  ];
+}
+
 /**
  * Generates deterministic FAQ items for both UI display and FAQPage JSON-LD.
  * FAQ answer 1 and the FAQPage JSON-LD must stay identical.
@@ -148,6 +198,12 @@ export function buildGameFaqItems(game: GameRecord): Array<{
 
   if (game.appid === 954850) {
     faqs.push(...KSP2_EXTRA_FAQS);
+  }
+  if (game.appid === 1275890) {
+    faqs.push(...buildBaldiExtraFaqs(game));
+  }
+  if (game.appid === 1420350) {
+    faqs.push(...buildFraymakersExtraFaqs(game));
   }
 
   return faqs;
