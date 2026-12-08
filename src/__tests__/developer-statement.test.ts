@@ -92,4 +92,32 @@ describe("developer statement fairness + last update", () => {
     expect(blob).not.toMatch(/\$\d/);
     expect(blob).not.toMatch(/takeover|new owner|acquired/i);
   });
+
+  it("adds Baldi's Basics Plus still-in-EA / finish FAQs from catalog fields", () => {
+    const baldi = getAllGames().find((g) => g.appid === 1275890);
+    expect(baldi).toBeTruthy();
+    expect(baldi!.slug).toBe("baldi-s-basics-plus");
+    const faqs = buildGameFaqItems(baldi!);
+    expect(
+      faqs.some((f) => f.question === "Is Baldi's Basics Plus still in Early Access?")
+    ).toBe(true);
+    expect(
+      faqs.some((f) => f.question === "When will Baldi's Basics Plus be finished?")
+    ).toBe(true);
+    const still = faqs.find(
+      (f) => f.question === "Is Baldi's Basics Plus still in Early Access?"
+    )!;
+    expect(still.answer.toLowerCase()).toContain("early access");
+  });
+
+  it("adds Fraymakers dead-game intent FAQ from catalog fields", () => {
+    const fray = getAllGames().find((g) => g.appid === 1420350);
+    expect(fray).toBeTruthy();
+    expect(fray!.slug).toBe("fraymakers");
+    const faqs = buildGameFaqItems(fray!);
+    const dead = faqs.find((f) => f.question === "Is Fraymakers dead?");
+    expect(dead).toBeTruthy();
+    expect(dead!.answer.toLowerCase()).not.toContain("is dead");
+    expect(dead!.answer).toMatch(/Early Access|left Steam Early Access/i);
+  });
 });

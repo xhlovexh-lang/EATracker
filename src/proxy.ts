@@ -16,6 +16,20 @@ export const LEGACY_REDIRECT_HOSTS = new Set([
   "www.eatracker.clear-frames.com",
 ]);
 
+/**
+ * Same-host path aliases → permanent destination (query string preserved).
+ * Keys are normalized without a trailing slash (except bare `/`).
+ */
+export const PATH_ALIAS_REDIRECTS: Record<string, string> = {
+  "/longest-early-access": "/longest-early-access-games",
+};
+
+/** Normalize pathname for alias lookup (strip trailing slash except root). */
+export function normalizeAliasPath(pathname: string): string {
+  if (!pathname || pathname === "/") return "/";
+  return pathname.replace(/\/+$/, "") || "/";
+}
+
 /** Normalize Host / X-Forwarded-Host (strip port, lowercase). */
 export function normalizeRequestHost(raw: string | null): string | null {
   if (!raw) return null;
@@ -43,6 +57,14 @@ export function proxy(request: NextRequest) {
   const incomingHost = resolveIncomingHost(request);
   if (incomingHost && LEGACY_REDIRECT_HOSTS.has(incomingHost)) {
     const dest = new URL(request.nextUrl.pathname + request.nextUrl.search, CANONICAL_ORIGIN);
+    return NextResponse.redirect(dest, 301);
+  }
+
+  const aliasPath = normalizeAliasPath(request.nextUrl.pathname);
+  const aliasDestination = PATH_ALIAS_REDIRECTS[aliasPath];
+  if (aliasDestination) {
+    const dest = request.nextUrl.clone();
+    dest.pathname = aliasDestination;
     return NextResponse.redirect(dest, 301);
   }
 
