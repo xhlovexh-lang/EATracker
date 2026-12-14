@@ -210,7 +210,7 @@ describe("evaluateGameStatus — Deterministic Rule Set (Spec Section 8.3)", () 
     expect(res.reasons[0]?.code).toBe("external_updates_verified");
   });
 
-  it("9. enforces noindex for adult content, delisted games, or thin pages (<10 reviews AND <3 posts)", () => {
+  it("9. enforces noindex for adult content or thin pages", () => {
     const thinRes = evaluateGameStatus({
       isEarlyAccessNow: true,
       wasTrackedInEarlyAccess: true,

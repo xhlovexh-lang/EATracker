@@ -16,8 +16,7 @@ import {
   DISCOVER_PAGES_PER_RUN,
   DISCOVER_SEARCH_LIMIT,
 } from "../src/config/discovery";
-import { STATUS_CONFIG } from "../src/config/status";
-import { evaluateGameStatus, maxDate } from "../src/lib/status-engine";
+import { evaluateGameStatus, maxDate, meetsAudienceThreshold } from "../src/lib/status-engine";
 import { createUniqueGameSlug } from "../src/lib/slug";
 import {
   discoverEarlyAccessCandidateAppIds,
@@ -269,7 +268,7 @@ export async function syncSingleApp(
   return true;
 }
 
-export async function rescoreSingleGame(appid: number, reviewsChanged = false) {
+export async function rescoreSingleGame(appid: number, forceRevalidate = false) {
   const db = getDb();
   if (!db) return;
 
@@ -323,6 +322,8 @@ export async function rescoreSingleGame(appid: number, reviewsChanged = false) {
     patches12m,
     post10Patches,
     totalReviews: game.totalReviews ?? 0,
+    currentPlayers: game.currentPlayers,
+    totalBuilds: allBuilds.length,
     totalPosts: allNews.length,
     adult: game.adult ?? false,
     delisted: game.delisted ?? false,
@@ -377,7 +378,7 @@ export async function rescoreSingleGame(appid: number, reviewsChanged = false) {
       },
     });
 
-  if (statusChanged || activityChanged || reviewsChanged) {
+  if (statusChanged || activityChanged || forceRevalidate || prevStatus?.indexable !== evaluated.indexable) {
     await notifySite({ appid, slug: game.slug });
   }
 }
@@ -464,7 +465,12 @@ export async function runCrawlJob(
       }
     } else if (job === "refresh-reviews") {
       const query = db
-        .select({ appid: games.appid, slug: games.slug, totalReviews: games.totalReviews })
+        .select({
+          appid: games.appid,
+          slug: games.slug,
+          totalReviews: games.totalReviews,
+          currentPlayers: games.currentPlayers,
+        })
         .from(games)
         .orderBy(sql`${games.reviewsCheckedAt} ASC NULLS FIRST`, asc(games.appid));
       const rows = await (options?.allReviews ? query : query.limit(500));
@@ -479,9 +485,10 @@ export async function runCrawlJob(
         await db.update(games)
           .set({ ...reviews, reviewsCheckedAt: new Date() })
           .where(eq(games.appid, game.appid));
-        // Re-evaluate the existing thin-content rule only when its input crosses the threshold.
-        const min = STATUS_CONFIG.minIndexableReviews;
-        if (((game.totalReviews ?? 0) < min) !== (reviews.totalReviews < min)) {
+        if (
+          meetsAudienceThreshold(game.totalReviews ?? 0, game.currentPlayers) !==
+          meetsAudienceThreshold(reviews.totalReviews, game.currentPlayers)
+        ) {
           await rescoreSingleGame(game.appid);
         }
         slugs.push(game.slug);
@@ -509,7 +516,7 @@ export async function runCrawlJob(
       notes = `rescored=${ok} offset=${offset}`;
     } else if (job === "refresh-players") {
       const rows = await db
-        .select({ appid: games.appid })
+        .select({ appid: games.appid, currentPlayers: games.currentPlayers, totalReviews: games.totalReviews })
         .from(games)
         .orderBy(sql`${games.currentPlayersCheckedAt} ASC NULLS FIRST`)
         .limit(batchSize * 3);
@@ -533,6 +540,12 @@ export async function runCrawlJob(
                 : {}),
             })
             .where(eq(games.appid, g.appid));
+          if (
+            meetsAudienceThreshold(g.totalReviews ?? 0, g.currentPlayers) !==
+            meetsAudienceThreshold(g.totalReviews ?? 0, players)
+          ) {
+            await rescoreSingleGame(g.appid, true);
+          }
           ok++;
         } catch {
           failed++;

@@ -7,6 +7,10 @@ export const DISCOVERY_TARGET_GAMES = 8_000;
 /** Games pre-rendered at build time; the rest are on-demand ISR. */
 export const PREBUILD_GAME_LIMIT = 500;
 
+/** A game must meet at least one of these two audience thresholds. */
+export const MIN_REVIEWS_FOR_INDEX = 20;
+export const MIN_PLAYERS_FOR_INDEX = 5;
+
 /** Indexable genre pages need at least this many tracked games. */
 export const MIN_GAMES_FOR_GENRE_INDEX = 20;
 

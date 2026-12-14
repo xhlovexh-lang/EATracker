@@ -1,5 +1,26 @@
+import { MIN_PLAYERS_FOR_INDEX, MIN_REVIEWS_FOR_INDEX } from "../config/discovery";
 import { STATUS_CONFIG, type GameStatusType, type StatusThresholds } from "../config/status";
 import type { StatusReason } from "../db/schema";
+
+export function meetsAudienceThreshold(reviews: number, players?: number | null): boolean {
+  return reviews >= MIN_REVIEWS_FOR_INDEX || (players ?? 0) >= MIN_PLAYERS_FOR_INDEX;
+}
+
+type IndexSignals = Pick<StatusEvaluationInput,
+  "totalReviews" | "currentPlayers" | "totalPosts" | "totalBuilds" | "lastBuildAt" | "adult" | "delisted"
+>;
+
+export function isGameIndexable(
+  status: GameStatusType,
+  input: IndexSignals,
+  minPosts = STATUS_CONFIG.minIndexablePosts
+): boolean {
+  // Imported records may only carry the most recent build timestamp.
+  const builds = Math.max(input.totalBuilds ?? 0, input.lastBuildAt ? 1 : 0);
+  return status !== "not_enough_data" && !input.adult && !input.delisted &&
+    meetsAudienceThreshold(input.totalReviews, input.currentPlayers) &&
+    input.totalPosts + builds >= minPosts;
+}
 
 export interface StatusEvaluationInput {
   /** Whether the game currently has Steam genre 70 ("Early Access") */
@@ -26,6 +47,8 @@ export interface StatusEvaluationInput {
   post10Patches?: number;
   /** Total Steam user reviews */
   totalReviews: number;
+  currentPlayers?: number | null;
+  totalBuilds?: number;
   /** Total developer announcements recorded */
   totalPosts: number;
   /** Whether the game is marked adult-only (content_descriptors 3 or 4) */
@@ -280,17 +303,7 @@ export function evaluateGameStatus(
     }
   }
 
-  // Indexability rules (Section 9.4):
-  // noindex if: not_enough_data, delisted, adult, OR (totalReviews < 10 AND totalPosts < 3)
-  const isThinContent =
-    input.totalReviews < thresholds.minIndexableReviews &&
-    input.totalPosts < thresholds.minIndexablePosts;
-
-  const indexable =
-    status !== "not_enough_data" &&
-    !input.delisted &&
-    !input.adult &&
-    !isThinContent;
+  const indexable = isGameIndexable(status, input, thresholds.minIndexablePosts);
 
   const verdictSummary = buildVerdictSummary({
     status,
