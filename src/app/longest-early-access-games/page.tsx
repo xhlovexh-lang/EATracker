@@ -554,6 +554,22 @@ export default async function LongestEarlyAccessPage() {
           </li>
           <li>
             <Link
+              href="/guides/longest-early-access-games-stories"
+              className="text-emerald-300 hover:underline"
+            >
+              Longest Early Access stories
+            </Link>
+          </li>
+          <li>
+            <Link
+              href="/guides/why-early-access-takes-years"
+              className="text-emerald-300 hover:underline"
+            >
+              Why Early Access can take years
+            </Link>
+          </li>
+          <li>
+            <Link
               href="/guides/how-to-tell-if-early-access-game-is-abandoned"
               className="text-emerald-300 hover:underline"
             >

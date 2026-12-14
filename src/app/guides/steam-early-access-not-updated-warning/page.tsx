@@ -393,7 +393,23 @@ export default function SteamNotUpdatedWarningGuidePage() {
               href="/guides/how-to-tell-if-early-access-game-is-abandoned"
               className="text-emerald-300 hover:underline"
             >
-              7-check abandoned checklist
+              How to tell if Early Access is abandoned
+            </Link>
+          </li>
+          <li>
+            <Link
+              href="/guides/comparing-early-access-trackers"
+              className="text-emerald-300 hover:underline"
+            >
+              Comparing Early Access trackers
+            </Link>
+          </li>
+          <li>
+            <Link
+              href="/guides/evaluate-patch-history-and-communication"
+              className="text-emerald-300 hover:underline"
+            >
+              Patch history &amp; developer communication
             </Link>
           </li>
           <li>

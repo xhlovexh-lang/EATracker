@@ -101,6 +101,38 @@ export function SiteFooter() {
                 </Link>
               </li>
               <li>
+                <Link
+                  href="/guides/check-updates-after-early-access"
+                  className="hover:text-slate-200"
+                >
+                  Check Updates After Early Access
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/guides/find-early-access-games-approaching-1-0"
+                  className="hover:text-slate-200"
+                >
+                  Find Games Approaching 1.0
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/guides/do-early-access-games-get-better-after-launch"
+                  className="hover:text-slate-200"
+                >
+                  Do Games Get Better After Launch?
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/guides/comparing-early-access-trackers"
+                  className="hover:text-slate-200"
+                >
+                  Comparing Early Access Trackers
+                </Link>
+              </li>
+              <li>
                 <Link href="/report" className="hover:text-emerald-400 font-medium">
                   Developer? Report Incorrect Data
                 </Link>

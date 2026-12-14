@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { STATUS_CONFIG, STATUS_META, type GameStatusType } from "../../config/status";
 import { pageUrls } from "../../lib/seo";
 import { StatusBadge } from "../../components/status-badge";
@@ -116,6 +117,41 @@ activityScore = round(
           </li>
         </ul>
       </section>
+
+      <nav
+        aria-label="Related EA Tracker pages"
+        className="rounded-xl border border-slate-800 bg-slate-950/50 p-5"
+      >
+        <h2 className="text-sm font-semibold text-slate-100 mb-3">
+          Related guides
+        </h2>
+        <ul className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-slate-300">
+          <li>
+            <Link
+              href="/guides/comparing-early-access-trackers"
+              className="text-emerald-300 hover:underline"
+            >
+              Comparing Early Access trackers
+            </Link>
+          </li>
+          <li>
+            <Link
+              href="/guides/ea-tracker-vs-manual-steam-research"
+              className="text-emerald-300 hover:underline"
+            >
+              EA Tracker vs manual Steam research
+            </Link>
+          </li>
+          <li>
+            <Link
+              href="/guides/how-to-tell-if-early-access-game-is-abandoned"
+              className="text-emerald-300 hover:underline"
+            >
+              How to tell if Early Access is abandoned
+            </Link>
+          </li>
+        </ul>
+      </nav>
     </div>
   );
 }
