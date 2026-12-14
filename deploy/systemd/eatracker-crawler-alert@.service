@@ -1,0 +1,10 @@
+[Unit]
+Description=Notify webhook of EATracker crawler failure (%i)
+ConditionPathExists=/etc/eatracker/alert.env
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/eatracker/alert.env
+ExecStart=/usr/bin/curl --fail --silent --show-error --max-time 15 --output /dev/null \
+  --json '{"text":"EATracker crawler failed: %i. Check journalctl -u eatracker-crawler@%i.service"}' \
+  --variable %%ALERT_WEBHOOK_URL --expand-url "{{ALERT_WEBHOOK_URL}}"

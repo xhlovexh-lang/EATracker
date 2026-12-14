@@ -10,6 +10,16 @@ FROM base AS deps
 COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 
+# Reuse the locked dependencies (including tsx) without building the website.
+FROM deps AS crawler
+ENV NODE_ENV=production
+COPY tsconfig.json ./
+COPY crawler ./crawler
+COPY src ./src
+COPY data ./data
+USER node
+ENTRYPOINT ["node", "--import", "tsx", "crawler/index.ts"]
+
 FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .

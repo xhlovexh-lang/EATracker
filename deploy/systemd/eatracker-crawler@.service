@@ -1,0 +1,12 @@
+[Unit]
+Description=EATracker crawler (%i)
+Requires=docker.service
+Wants=network-online.target
+After=docker.service network-online.target
+OnFailure=eatracker-crawler-alert@%i.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/eatracker/runtime.env
+ExecStart=/usr/local/lib/eatracker/crawler.sh %i
+TimeoutStartSec=infinity

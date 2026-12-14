@@ -68,9 +68,7 @@ export default async function ComingTo10SoonPage() {
 
       {comingSoon.length === 0 ? (
         <p className="text-sm text-slate-400">
-          No planned 1.0 timings parsed yet. The daily Vercel Cron{" "}
-          <code className="text-slate-300">refresh-players</code> /{" "}
-          <code className="text-slate-300">refresh-store</code> jobs fill this list over time.
+          No planned 1.0 timings parsed yet. We check Steam regularly for new plans.
         </p>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

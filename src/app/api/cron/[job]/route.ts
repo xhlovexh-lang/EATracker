@@ -19,11 +19,7 @@ const ALLOWED_JOBS = new Set<CrawlJobName>([
   "seed-migrate",
 ]);
 
-/**
- * Vercel Cron entrypoint. Hobby plan: once per day per cron path, 300s max.
- * Processes a small batch and advances crawl_state cursors so discovery can
- * gradually approach DISCOVERY_TARGET_GAMES (~8,000).
- */
+/** Manual fallback only. Production scheduling uses VPS systemd timers. */
 export async function GET(
   req: Request,
   ctx: { params: Promise<{ job: string }> }
@@ -59,7 +55,7 @@ export async function GET(
     });
   }
 
-  // Auto-seed if empty; additive insert for JSON appids missing from Neon.
+  // Auto-seed if empty; additive insert for JSON appids missing from Postgres.
   const seeded = await seedFromImportedJson();
   const result = await runCrawlJob(job, CRON_BATCH_SIZE);
 

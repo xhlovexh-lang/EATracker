@@ -1,10 +1,6 @@
 /**
  * Gradual catalog expansion toward ~8,000 real Early Access games
  * (Steam genre 70, excluding unreleased / never-EA titles).
- *
- * Free-tier constraint: Vercel Hobby crons run at most once per day and
- * functions cap at 300s, so discovery progresses in small batches via
- * crawl_state cursors rather than a single full sweep.
  */
 export const DISCOVERY_TARGET_GAMES = 8_000;
 
@@ -23,8 +19,16 @@ export const MIN_GAMES_FOR_GENRE_PAGE = 10;
  */
 export const MIN_GAMES_FOR_LEFT_EA_INDEX = 10;
 
-/** Max games processed per Vercel Cron invocation (Steam ~200 store req / 5 min). */
-export const CRON_BATCH_SIZE = 8;
+function positiveInt(value: string | undefined, fallback: number): number {
+  const n = Number(value);
+  return Number.isSafeInteger(n) && n > 0 ? n : fallback;
+}
+
+/** Keep manual HTTP jobs small by default. Override in the VPS crawler only. */
+export const CRON_BATCH_SIZE = positiveInt(process.env.CRAWL_BATCH_SIZE, 8);
+export const DISCOVER_PAGES_PER_RUN = positiveInt(process.env.DISCOVER_PAGES_PER_RUN, 2);
+export const DISCOVER_PAGE_SIZE = 100;
+export const DISCOVER_SEARCH_LIMIT = 10_000;
 
 /** Sitemap shard size (Spec §9.4). */
 export const SITEMAP_SHARD_SIZE = 5_000;
