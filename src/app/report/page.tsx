@@ -1,14 +1,12 @@
 import type { Metadata } from "next";
 import { ReportForm } from "../../components/report-form";
-import { SITE_URL } from "../../lib/seo";
+import { pageUrls } from "../../lib/seo";
 
 export const metadata: Metadata = {
   title: "Report Incorrect Data or Submit External Developer Updates",
   description:
     "Are you a game developer who posts Early Access updates on an external blog or Discord? Submit a verification link so we can update your game's status within 72 hours.",
-  alternates: {
-    canonical: `${SITE_URL}/report`,
-  },
+  ...pageUrls("/report"),
 };
 
 export default async function ReportPage({

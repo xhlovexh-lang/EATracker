@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { loadCatalog } from "../../lib/repository";
-import { buildItemListJsonLd, SITE_URL } from "../../lib/seo";
+import { buildItemListJsonLd, pageUrls, SITE_URL } from "../../lib/seo";
 import {
   formatDurationDays,
   formatUtcDate,
@@ -51,9 +51,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: "Games That Left Steam Early Access in 2026 (Updated Daily)",
     description:
       "Steam games that dropped the Early Access tag in 2026, with release date and whether developers kept updating after 1.0. Of the games we track.",
-    alternates: {
-      canonical: `${SITE_URL}/left-early-access`,
-    },
+    ...pageUrls("/left-early-access"),
     robots: indexable
       ? { index: true, follow: true }
       : { index: false, follow: true },

@@ -1,4 +1,6 @@
 import { describe, it, expect } from "vitest";
+import { NextRequest } from "next/server";
+import { pageUrls, SITE_URL } from "../lib/seo";
 import {
   CANONICAL_HOST,
   CANONICAL_ORIGIN,
@@ -6,6 +8,7 @@ import {
   PATH_ALIAS_REDIRECTS,
   normalizeAliasPath,
   normalizeRequestHost,
+  proxy,
 } from "../proxy";
 
 describe("canonical host cutover helpers", () => {
@@ -52,4 +55,20 @@ describe("path alias redirects", () => {
     );
     expect(normalizeAliasPath("/")).toBe("/");
   });
+});
+
+it("uses the same apex path for canonical and Open Graph metadata", () => {
+  const path = "/genre/survival";
+  expect(SITE_URL).toBe(CANONICAL_ORIGIN);
+  const links = pageUrls(path);
+  expect(links.alternates.canonical).toBe("https://eatrackers.com/genre/survival");
+  expect(links.openGraph.url).toBe(links.alternates.canonical);
+});
+
+it.each([...LEGACY_REDIRECT_HOSTS])("redirects %s with path and query intact", (host) => {
+  const response = proxy(new NextRequest("http://localhost/game/valheim?ref=link", {
+    headers: { "x-forwarded-host": host },
+  }));
+  expect(response.status).toBe(301);
+  expect(response.headers.get("location")).toBe("https://eatrackers.com/game/valheim?ref=link");
 });

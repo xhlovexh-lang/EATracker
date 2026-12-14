@@ -9,7 +9,7 @@ import {
 import { loadCatalog } from "../../../lib/repository";
 import { genreCollections } from "../../../lib/collections";
 import { buildGenrePageStats } from "../../../lib/genre-stats";
-import { buildItemListJsonLd, SITE_URL } from "../../../lib/seo";
+import { buildItemListJsonLd, pageUrls, SITE_URL } from "../../../lib/seo";
 import { GameCard } from "../../../components/game-card";
 import { StatusBadge } from "../../../components/status-badge";
 import { STATUS_META } from "../../../config/status";
@@ -46,9 +46,7 @@ export async function generateMetadata({
   return {
     title: `${cat.name} Early Access Games on Steam — Active vs. Abandoned`,
     description: cat.description,
-    alternates: {
-      canonical: `${SITE_URL}/genre/${cat.slug}`,
-    },
+    ...pageUrls(`/genre/${cat.slug}`),
     robots: stats.indexable
       ? { index: true, follow: true }
       : { index: false, follow: true },

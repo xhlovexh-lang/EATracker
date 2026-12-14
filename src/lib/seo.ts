@@ -1,3 +1,4 @@
+import { CANONICAL_ORIGIN } from "../config/site";
 import {
   GAME_INTRO_OVERRIDES,
   getAdjustedStatusLabel,
@@ -12,14 +13,17 @@ import {
   formatUtcMonthYear,
 } from "./status-engine";
 
-const DEFAULT_SITE_URL = "https://eatrackers.com";
-
-export const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  process.env.SITE_URL ||
-  DEFAULT_SITE_URL
-).replace(/\/$/, "");
+export const SITE_URL = CANONICAL_ORIGIN;
 export const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME || "EA Tracker";
+
+/** Keep link previews on the same URL as the page search engines index. */
+export function pageUrls(path: `/${string}`) {
+  const url = SITE_URL + path;
+  return {
+    alternates: { canonical: url },
+    openGraph: { url, siteName: SITE_NAME, type: "website" as const },
+  };
+}
 
 /** Truncate SEO titles on a word boundary instead of mid-word. */
 export function truncateTitleAtWord(title: string, max = 60): string {

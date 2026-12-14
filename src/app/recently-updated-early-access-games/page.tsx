@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { loadCatalog } from "../../lib/repository";
-import { buildItemListJsonLd, SITE_URL } from "../../lib/seo";
+import { buildItemListJsonLd, pageUrls, SITE_URL } from "../../lib/seo";
 import { GameCard } from "../../components/game-card";
 
 export const revalidate = 21600; // 6 hours ISR per Spec Section 7
@@ -9,9 +9,7 @@ export const metadata: Metadata = {
   title: "Recently Updated Steam Early Access Games (Active Dev Tracker)",
   description:
     "Discover Steam Early Access games that shipped verified patches, hotfixes, or depot build updates within the past 90 days.",
-  alternates: {
-    canonical: `${SITE_URL}/recently-updated-early-access-games`,
-  },
+  ...pageUrls("/recently-updated-early-access-games"),
 };
 
 export default async function RecentlyUpdatedEarlyAccessPage() {

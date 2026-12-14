@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { loadCatalog } from "../../lib/repository";
-import { buildItemListJsonLd, SITE_URL } from "../../lib/seo";
+import { buildItemListJsonLd, pageUrls, SITE_URL } from "../../lib/seo";
 import { GameCard } from "../../components/game-card";
 import { formatUtcDate } from "../../lib/status-engine";
 
@@ -11,9 +11,7 @@ export const metadata: Metadata = {
   title: "Recently Left Early Access — Steam 1.0 Graduations",
   description:
     "Games that recently removed Steam Early Access (genre 70) and graduated to 1.0, sorted by leave date, with post-1.0 patch tracking.",
-  alternates: {
-    canonical: `${SITE_URL}/recently-left-early-access`,
-  },
+  ...pageUrls("/recently-left-early-access"),
 };
 
 const RECENT_DAYS = 365;

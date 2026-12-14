@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { SITE_URL } from "../../lib/seo";
+import { pageUrls } from "../../lib/seo";
 
 export const metadata: Metadata = {
   title: "About EA Tracker",
   description:
     "Why we built EA Tracker to bring transparent, daily update tracking to Steam Early Access games.",
-  alternates: { canonical: `${SITE_URL}/about` },
+  ...pageUrls("/about"),
 };
 
 export default function AboutPage() {

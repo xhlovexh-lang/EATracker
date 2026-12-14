@@ -8,6 +8,7 @@ on:
       - .github/workflows/docker-ghcr.yml
       - crawler/**
       - src/config/discovery.ts
+      - src/config/site.ts
       - deploy/**
       - package.json
       - pnpm-lock.yaml

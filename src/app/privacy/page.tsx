@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import { SITE_URL } from "../../lib/seo";
+import { pageUrls } from "../../lib/seo";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
   description: "Privacy Policy for EA Tracker.",
-  alternates: { canonical: `${SITE_URL}/privacy` },
+  ...pageUrls("/privacy"),
 };
 
 export default function PrivacyPage() {
