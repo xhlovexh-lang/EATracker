@@ -82,6 +82,7 @@ export function discoveryBatch(
 export async function syncSingleApp(
   appid: number,
   options?: {
+    pendingSlugs?: Set<string>;
     includePlayers?: boolean;
     includeEaPlan?: boolean;
     reviewBatch?: ReadonlyMap<number, SteamReviewSummary>;
@@ -102,12 +103,15 @@ export async function syncSingleApp(
   const store = await fetchSteamAppDetails(appid);
   if (!store) return false;
 
+  const pending = options?.pendingSlugs ?? new Set<string>();
   if (store.delisted) {
     if (existing) {
       await db
         .update(games)
         .set({ delisted: true, storeCheckedAt: new Date() })
         .where(eq(games.appid, appid));
+      pending.add(existing.slug);
+      if (!options?.pendingSlugs) await notifySite(pending);
     }
     return true;
   }
@@ -225,6 +229,9 @@ export async function syncSingleApp(
       },
     });
 
+  pending.add(finalSlug);
+  if (existing) pending.add(existing.slug);
+
   if (buildInfo?.buildid && buildInfo.timeUpdated) {
     await db
       .insert(builds)
@@ -260,16 +267,12 @@ export async function syncSingleApp(
       .onConflictDoNothing();
   }
 
-  const reviewsChanged = !!reviews && (
-    existing?.totalReviews !== reviews.totalReviews ||
-    existing.reviewPercentPositive !== reviews.reviewPercentPositive ||
-    existing.reviewScoreDesc !== reviews.reviewScoreDesc
-  );
-  await rescoreSingleGame(appid, reviewsChanged);
+  await rescoreSingleGame(appid);
+  if (!options?.pendingSlugs) await notifySite(pending);
   return true;
 }
 
-export async function rescoreSingleGame(appid: number, reviewsChanged = false) {
+async function rescoreSingleGame(appid: number) {
   const db = getDb();
   if (!db) return;
 
@@ -331,9 +334,6 @@ export async function rescoreSingleGame(appid: number, reviewsChanged = false) {
   });
 
   const statusChanged = !prevStatus || prevStatus.status !== evaluated.status;
-  const activityChanged =
-    prevStatus?.lastActivityAt?.getTime() !== evaluated.lastActivityAt?.getTime();
-
   await db
     .insert(gameStatus)
     .values({
@@ -377,12 +377,17 @@ export async function rescoreSingleGame(appid: number, reviewsChanged = false) {
       },
     });
 
-  if (statusChanged || activityChanged || reviewsChanged) {
-    await notifySite({ appid, slug: game.slug });
+  return game.slug;
+}
+
+export async function notifySite(pending: Set<string>) {
+  const slugs = [...pending];
+  for (let i = 0; i < slugs.length; i += 500) {
+    await notifyBatch(slugs.slice(i, i + 500));
   }
 }
 
-async function notifySite(body: { appid: number; slug: string } | { reviewSlugs: string[] }) {
+async function notifyBatch(slugs: string[]) {
   if (!process.env.NEXT_PUBLIC_SITE_URL || !process.env.REVALIDATE_SECRET) return;
   try {
     const response = await fetch(`${process.env.NEXT_PUBLIC_SITE_URL}/api/revalidate`, {
@@ -391,7 +396,7 @@ async function notifySite(body: { appid: number; slug: string } | { reviewSlugs:
         "Content-Type": "application/json",
         "x-revalidate-secret": process.env.REVALIDATE_SECRET,
       },
-      body: JSON.stringify(body),
+      body: JSON.stringify({ slugs }),
       signal: AbortSignal.timeout(15_000),
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -419,6 +424,7 @@ export async function runCrawlJob(
   }
 
   const [run] = await db.insert(crawlRuns).values({ job }).returning();
+  const pendingSlugs = new Set<string>();
   let ok = 0;
   let failed = 0;
   let notes = "";
@@ -447,6 +453,7 @@ export async function runCrawlJob(
         for (const id of batch) {
           try {
             const success = await syncSingleApp(id, {
+              pendingSlugs,
               reviewBatch,
               includePlayers: true,
               includeEaPlan: false,
@@ -469,7 +476,6 @@ export async function runCrawlJob(
         .orderBy(sql`${games.reviewsCheckedAt} ASC NULLS FIRST`, asc(games.appid));
       const rows = await (options?.allReviews ? query : query.limit(500));
       const summaries = await fetchSteamReviewSummariesBatch(rows.map((g) => g.appid));
-      const slugs: string[] = [];
       for (const game of rows) {
         const reviews = summaries.get(game.appid);
         if (!reviews) {
@@ -479,16 +485,13 @@ export async function runCrawlJob(
         await db.update(games)
           .set({ ...reviews, reviewsCheckedAt: new Date() })
           .where(eq(games.appid, game.appid));
+        pendingSlugs.add(game.slug);
         // Re-evaluate the existing thin-content rule only when its input crosses the threshold.
         const min = STATUS_CONFIG.minIndexableReviews;
         if (((game.totalReviews ?? 0) < min) !== (reviews.totalReviews < min)) {
           await rescoreSingleGame(game.appid);
         }
-        slugs.push(game.slug);
         ok++;
-      }
-      for (let i = 0; i < slugs.length; i += 500) {
-        await notifySite({ reviewSlugs: slugs.slice(i, i + 500) });
       }
       notes = `selected=${rows.length} reviewed=${ok} unavailable=${failed}`;
     } else if (job === "rescore") {
@@ -501,7 +504,8 @@ export async function runCrawlJob(
         .limit(batchSize * 4)
         .offset(offset);
       for (const g of rows) {
-        await rescoreSingleGame(g.appid);
+        const slug = await rescoreSingleGame(g.appid);
+        if (slug) pendingSlugs.add(slug);
         ok++;
       }
       const next = rows.length < batchSize * 4 ? 0 : offset + rows.length;
@@ -509,7 +513,7 @@ export async function runCrawlJob(
       notes = `rescored=${ok} offset=${offset}`;
     } else if (job === "refresh-players") {
       const rows = await db
-        .select({ appid: games.appid })
+        .select({ appid: games.appid, slug: games.slug })
         .from(games)
         .orderBy(sql`${games.currentPlayersCheckedAt} ASC NULLS FIRST`)
         .limit(batchSize * 3);
@@ -533,6 +537,7 @@ export async function runCrawlJob(
                 : {}),
             })
             .where(eq(games.appid, g.appid));
+          pendingSlugs.add(g.slug);
           ok++;
         } catch {
           failed++;
@@ -569,6 +574,7 @@ export async function runCrawlJob(
       for (const id of targetIds) {
         try {
           const success = await syncSingleApp(id, {
+            pendingSlugs,
             reviewBatch,
             includePlayers: job !== "refresh-news",
             includeEaPlan: job === "refresh-store",
@@ -585,6 +591,7 @@ export async function runCrawlJob(
     notes = `${notes} error=${err instanceof Error ? err.message : String(err)}`;
     throw err;
   } finally {
+    await notifySite(pendingSlugs);
     await db
       .update(crawlRuns)
       .set({ finishedAt: new Date(), ok, failed, notes })

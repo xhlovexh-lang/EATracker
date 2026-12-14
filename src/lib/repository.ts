@@ -29,6 +29,10 @@ function dateOnly(value: string | Date | null | undefined): string | null {
   return value.toISOString().slice(0, 10);
 }
 
+const monthLabel = new Intl.DateTimeFormat("en-US", {
+  month: "short", year: "2-digit", timeZone: "UTC",
+});
+
 function generate36MonthTimeline(
   announcements: GameAnnouncement[],
   refDate = new Date()
@@ -39,11 +43,7 @@ function generate36MonthTimeline(
   for (let i = 35; i >= 0; i--) {
     const d = new Date(Date.UTC(refDate.getUTCFullYear(), refDate.getUTCMonth() - i, 1));
     const ym = d.toISOString().slice(0, 7);
-    const label = d.toLocaleDateString("en-US", {
-      month: "short",
-      year: "2-digit",
-      timeZone: "UTC",
-    });
+    const label = monthLabel.format(d);
     const bin: MonthlyActivityBin = { month: ym, label, patches: 0, posts: 0 };
     bins.push(bin);
     map.set(ym, bin);
@@ -130,7 +130,9 @@ function mapDbRowToGameRecord(params: {
     indexable: status?.indexable ?? evaluated.indexable,
     verdictSummary: evaluated.verdictSummary,
     statusChangedAt: iso(status?.statusChangedAt) ?? new Date().toISOString(),
-    announcements,
+    storeCheckedAt: iso(game.storeCheckedAt),
+    newsCheckedAt: iso(game.newsCheckedAt),
+    announcements: announcements.slice(0, 12),
     monthlyTimeline: generate36MonthTimeline(announcements),
   };
 }
@@ -159,7 +161,6 @@ async function loadGamesFromDb(): Promise<GameRecord[] | null> {
     const newsByApp = new Map<number, GameAnnouncement[]>();
     for (const item of news) {
       const list = newsByApp.get(item.appid) ?? [];
-      if (list.length >= 12) continue;
       list.push({
         gid: item.gid,
         title: item.title,
@@ -196,11 +197,15 @@ export interface CatalogSnapshot {
   gameCount: number;
 }
 
-let catalogCache: { expiresAt: number; value: CatalogSnapshot } | null = null;
+// App pages and route handlers can load separate module instances on the VPS.
+// Share the cache within this server process so /api/revalidate clears both.
+type CatalogCache = { snapshot?: { expiresAt: number; value: CatalogSnapshot } };
+const server = globalThis as typeof globalThis & { eatrackerCatalog?: CatalogCache };
 const CATALOG_CACHE_MS = 60_000;
 
 export function clearCatalogCache() {
-  catalogCache = null;
+  // Detach any reads still in flight, which may return pre-crawl data.
+  server.eatrackerCatalog = {};
 }
 
 /**
@@ -211,8 +216,9 @@ export async function loadCatalog(options?: {
   bypassCache?: boolean;
 }): Promise<CatalogSnapshot> {
   const now = Date.now();
-  if (!options?.bypassCache && catalogCache && catalogCache.expiresAt > now) {
-    return catalogCache.value;
+  const cache = (server.eatrackerCatalog ??= {});
+  if (!options?.bypassCache && cache.snapshot && cache.snapshot.expiresAt > now) {
+    return cache.snapshot.value;
   }
 
   const fromDb = await loadGamesFromDb();
@@ -234,7 +240,7 @@ export async function loadCatalog(options?: {
     gameCount: games.length,
   };
 
-  catalogCache = { expiresAt: now + CATALOG_CACHE_MS, value };
+  cache.snapshot = { expiresAt: now + CATALOG_CACHE_MS, value };
   return value;
 }
 

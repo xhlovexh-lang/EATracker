@@ -1,6 +1,6 @@
 import { STATUS_META, type GameStatusType } from "../config/status";
 import { MIN_GAMES_FOR_GENRE_INDEX } from "../config/discovery";
-import type { GameRecord } from "./catalog";
+import { getLastUpdateAt, resolvePrimaryGenre, type GameRecord } from "./catalog";
 import {
   daysBetweenUtc,
   formatDurationDays,
@@ -58,9 +58,37 @@ function median(values: number[]): number | null {
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
   if (sorted.length % 2 === 0) {
-    return Math.round((sorted[mid - 1]! + sorted[mid]!) / 2);
+    return (sorted[mid - 1]! + sorted[mid]!) / 2;
   }
   return sorted[mid]!;
+}
+
+export function getGameComparison(game: GameRecord, pool: GameRecord[], now = new Date()) {
+  const genre = resolvePrimaryGenre(game);
+  const peers = genre && genre.slug !== "early-access"
+    ? pool.filter((other) =>
+        other.appid !== game.appid && other.isEarlyAccess && !other.adult && !other.delisted &&
+        resolvePrimaryGenre(other)?.slug === genre.slug
+      )
+    : [];
+
+  function updateAge(item: GameRecord) {
+    const timestamp = getLastUpdateAt(item);
+    if (!timestamp) return null;
+    const date = new Date(timestamp);
+    return date <= now ? daysBetweenUtc(date, now) : null;
+  }
+
+  return {
+    genre,
+    days: updateAge(game),
+    medianDays: median(peers.map(updateAge).filter((n) => n !== null)),
+    medianPatches: median(peers.map((item) => item.patches12m)),
+    similarActive: peers
+      .filter((item) => item.indexable && item.status === "active")
+      .sort((a, b) => b.totalReviews - a.totalReviews || a.appid - b.appid)
+      .slice(0, 6),
+  };
 }
 
 function sharePercent(count: number, total: number): number {
@@ -111,12 +139,13 @@ export function buildGenrePageStats(
   });
 
   const notEnoughDataCount = countByStatus("not_enough_data");
-  const medianEaDurationDays = median(
+  const duration = median(
     games
       .map((g) => g.eaDurationDays)
       .filter((days): days is number => days !== null && days >= 0)
   );
 
+  const medianEaDurationDays = duration === null ? null : Math.round(duration);
   const withActivity = games.filter((g) => g.lastActivityAt);
   const recentlyUpdated = [...withActivity]
     .sort((a, b) => activityTimestamp(b) - activityTimestamp(a))
