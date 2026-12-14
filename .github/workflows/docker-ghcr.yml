@@ -83,3 +83,6 @@ jobs:
               "ghcr.io/xhlovexh-lang/eatracker-crawler:${{ steps.meta.outputs.version }}" "$job"
           done
           docker exec db psql -U postgres -Atc "select count(*) from crawl_runs where job='rescore' and finished_at is not null and ok > 0 and failed = 0" | grep -qx 1
+          docker run --rm --network smoke -e DATABASE_URL=postgresql://postgres@db/postgres \
+            --entrypoint node "ghcr.io/xhlovexh-lang/eatracker-crawler:${{ steps.meta.outputs.version }}" \
+            --import tsx crawler/check-newsletter.ts

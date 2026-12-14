@@ -23,6 +23,13 @@ export default function PrivacyPage() {
         We collect information voluntarily submitted through our Developer Correction Form (<code className="font-mono">/report</code>), where an email address is optional and used solely to notify you when a data correction request has been reviewed.
       </p>
       <p>
+        If you request Early Access Weekly, we store your email address, confirmation and delivery
+        status, and a private unsubscribe token. Resend processes your address to deliver confirmation
+        and weekly emails. Weekly delivery starts only after you confirm. Unsubscribing deletes your
+        subscriber record. Unconfirmed links expire after 24 hours and expired requests are removed
+        during the weekly job.
+      </p>
+      <p>
         We also use Google Analytics 4 (GA4) to measure anonymous page views and basic usage on this site (Measurement ID class <code className="font-mono">G-…</code>). GA4 may set cookies or use similar identifiers according to Google&apos;s policies; we do not use it to identify Steam accounts or sell personal data.
       </p>
       <h2 className="text-base font-bold text-slate-100">

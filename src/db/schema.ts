@@ -205,3 +205,19 @@ export const reports = pgTable("reports", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
   status: text("status").notNull().default("pending"), // "pending" | "verified" | "dismissed"
 });
+
+// Stable IDs allow per-game follows to be added without changing the subscription.
+export const subscribers = pgTable("subscribers", {
+  id: serial("id").primaryKey(),
+  email: text("email").notNull().unique(),
+  confirmationHash: text("confirmation_hash").unique(),
+  requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
+  confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+  unsubscribeToken: text("unsubscribe_token").notNull().unique(),
+  lastSentWeek: text("last_sent_week"),
+});
+
+export const subscriberFollows = pgTable("subscriber_follows", {
+  subscriberId: integer("subscriber_id").notNull().references(() => subscribers.id, { onDelete: "cascade" }),
+  appid: integer("appid").notNull().references(() => games.appid, { onDelete: "cascade" }),
+}, (t) => [primaryKey({ columns: [t.subscriberId, t.appid] })]);

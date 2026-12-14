@@ -1,3 +1,4 @@
+import { NewsletterForm } from "../../../components/newsletter-form";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
@@ -28,6 +29,7 @@ import {
   buildGameFaqItems,
   buildGameJsonLd,
   buildGameSeoMeta,
+  feedTypes,
   getGameIntroOverride,
 } from "../../../lib/seo";
 import { formatDurationDays, formatUtcDate } from "../../../lib/status-engine";
@@ -73,6 +75,7 @@ export async function generateMetadata({
     title: { absolute: seo.title },
     description: seo.description,
     alternates: {
+      types: feedTypes(game),
       canonical: seo.canonical,
     },
     robots: game.indexable
@@ -652,6 +655,8 @@ export default async function GameDetailPage({
           </div>
         </section>
       )}
+
+      <NewsletterForm gameSlug={game.slug} />
 
       {/* 9. Disclaimer & Developer Correction Callout (Spec 8.1.9) */}
       <section className="rounded-xl border border-slate-800/80 bg-slate-950 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-400">

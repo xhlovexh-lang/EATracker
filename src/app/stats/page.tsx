@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { catalogShare } from "../../lib/catalog";
 import { loadCatalog } from "../../lib/repository";
-import { SITE_NAME, SITE_URL } from "../../lib/seo";
+import { feedTypes, SITE_NAME, SITE_URL } from "../../lib/seo";
 import { formatUtcDate, formatUtcMonthYear } from "../../lib/status-engine";
 
 export const revalidate = 86400;
@@ -52,6 +52,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { absolute: PAGE_TITLE },
     description: PAGE_DESCRIPTION,
     alternates: {
+      types: feedTypes(),
       canonical: `${SITE_URL}${PAGE_PATH}`,
     },
     openGraph: {

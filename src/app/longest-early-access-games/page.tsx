@@ -13,7 +13,7 @@ import {
   type StillInEaListItem,
 } from "../../lib/longest-early-access";
 import { loadCatalog } from "../../lib/repository";
-import { buildItemListJsonLd, SITE_NAME, SITE_URL } from "../../lib/seo";
+import { feedTypes, buildItemListJsonLd, SITE_NAME, SITE_URL } from "../../lib/seo";
 import {
   formatDurationDays,
   formatUtcDate,
@@ -68,6 +68,7 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { absolute: PAGE_TITLE },
     description: PAGE_DESCRIPTION,
     alternates: {
+      types: feedTypes(),
       canonical: `${SITE_URL}${PAGE_PATH}`,
     },
     openGraph: {
