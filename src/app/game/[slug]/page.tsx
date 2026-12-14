@@ -17,9 +17,8 @@ import {
   getDeveloperStatement,
   getReviewLabel,
   getLastUpdateAt,
-  getSimilarActiveGames,
   isKnownGenreSlug,
-  resolvePrimaryGenre,
+  JSON_SNAPSHOT_DATE,
 } from "../../../lib/catalog";
 import {
   findGameBySlug,
@@ -37,6 +36,7 @@ import { STATUS_META } from "../../../config/status";
 import { PREBUILD_GAME_LIMIT } from "../../../config/discovery";
 import { StatusBadge } from "../../../components/status-badge";
 import { GameCover } from "../../../components/game-cover";
+import { getGameComparison } from "../../../lib/genre-stats";
 import { UpdateTimelineChart } from "../../../components/update-timeline-chart";
 import { GameCard } from "../../../components/game-card";
 
@@ -113,10 +113,12 @@ export default async function GameDetailPage({
   const catalog = await loadCatalog();
   const schemas = buildGameJsonLd(game);
   const faqs = buildGameFaqItems(game);
-  const similarActive = getSimilarActiveGames(game, 6, catalog.games);
+  const snapshotDate = catalog.source === "json-fallback" ? new Date(JSON_SNAPSHOT_DATE) : undefined;
+  const { genre: primaryGenre, similarActive, days, medianDays, medianPatches } =
+    getGameComparison(game, catalog.games, snapshotDate);
+  const patchScale = Math.max(1, game.patches12m, medianPatches ?? 0);
   const statusMeta = STATUS_META[game.status];
   const adjustedStatus = getAdjustedStatusLabel(game);
-  const primaryGenre = resolvePrimaryGenre(game);
   const developerStatement = getDeveloperStatement(game);
   const introOverride = getGameIntroOverride(game.appid);
   const lastUpdateAt = getLastUpdateAt(game);
@@ -488,6 +490,40 @@ export default async function GameDetailPage({
         </ul>
       </section>
 
+      <section className="mb-4 rounded-xl border border-slate-800 bg-slate-900/60 p-5">
+        <h2 className="text-base font-semibold text-slate-100">Update pace</h2>
+        {snapshotDate && (
+          <p className="text-xs text-slate-400">Data as of {formatUtcDate(snapshotDate.toISOString())}</p>
+        )}
+        <p className="mt-2 text-sm text-slate-300">
+          {days === null
+            ? `We have no recorded public update for ${game.name}.`
+            : `${game.name} was last updated ${days} day${days === 1 ? "" : "s"} ago.`}{" "}
+          {medianDays === null
+            ? "There are no comparable update dates for this genre yet."
+            : `The median time since the last update for other ${primaryGenre?.name} Early Access games is ${medianDays} day${medianDays === 1 ? "" : "s"}.`}
+        </p>
+        <h3 className="mt-5 text-xs font-medium uppercase tracking-wide text-slate-400">
+          Steam patches in the last 12 months
+        </h3>
+        <dl className="mt-3 space-y-3 text-sm text-slate-200">
+          {[
+            { label: game.name, value: game.patches12m, color: "bg-emerald-400" },
+            { label: `${primaryGenre?.name ?? "Genre"} median`, value: medianPatches, color: "bg-sky-400" },
+          ].map(({ label, value, color }) => (
+            <div key={color} className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
+              <dt>{label}</dt>
+              <dd className="contents">
+                <span className="font-semibold tabular-nums">{value ?? "Unavailable"}</span>
+                <span aria-hidden="true" className="col-span-2 h-2 overflow-hidden rounded-full bg-slate-800">
+                  <span className={`block h-full rounded-full ${color}`} style={{ width: `${100 * (value ?? 0) / patchScale}%` }} />
+                </span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
       {/* 5. 36-Month Update Timeline Chart (Spec 8.1.5) */}
       <section className="mb-8">
         <UpdateTimelineChart
@@ -604,11 +640,10 @@ export default async function GameDetailPage({
         <section className="mb-8">
           <div className="mb-4">
             <h2 className="text-base font-semibold text-slate-100">
-              Similar Early Access Games That Are Still Active
+              Active {primaryGenre?.name} Early Access games
             </h2>
             <p className="text-xs text-slate-400">
-              Looking for actively maintained alternatives in{" "}
-              {game.genres.slice(0, 2).join(" & ")}? These titles shipped verified updates within the last 90 days.
+              Other active games in this genre, ranked by Steam review count.
             </p>
           </div>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

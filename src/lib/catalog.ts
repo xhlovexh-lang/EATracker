@@ -65,6 +65,8 @@ export interface GameRecord {
   lastPatchAt: string | null;
   lastDevPostAt: string | null;
   lastBuildAt: string | null;
+  storeCheckedAt?: string | null;
+  newsCheckedAt?: string | null;
   lastActivityAt: string | null;
   lastShipAt: string | null;
   posts12m: number;
@@ -110,6 +112,8 @@ export interface GlobalCatalogStats {
   }>;
 }
 
+export const JSON_SNAPSHOT_DATE = "2026-10-19T12:00:00Z";
+
 /** Refresh verdict copy from the live status engine so wording stays consistent with dates. */
 export function withFreshVerdict(game: GameRecord): GameRecord {
   const evalResult = evaluateGameStatus({
@@ -128,7 +132,7 @@ export function withFreshVerdict(game: GameRecord): GameRecord {
     adult: game.adult,
     delisted: game.delisted,
     externalUpdatesUrl: game.externalUpdatesUrl,
-    now: new Date("2026-10-19T12:00:00Z"),
+    now: new Date(JSON_SNAPSHOT_DATE),
   });
   return {
     ...game,
@@ -331,23 +335,6 @@ export function getGameBySlug(slug: string): {
 
 export function getGameByAppId(appid: number): GameRecord | null {
   return ALL_GAMES.find((g) => g.appid === appid) ?? null;
-}
-
-export function getSimilarActiveGames(
-  game: GameRecord,
-  limit = 6,
-  pool: GameRecord[] = ALL_GAMES
-): GameRecord[] {
-  return pool
-    .filter(
-      (g) =>
-        g.appid !== game.appid &&
-        g.status === "active" &&
-        (g.genres.some((genre) => game.genres.includes(genre)) ||
-          g.tags.some((tag) => game.tags.includes(tag)))
-    )
-    .sort((a, b) => b.activityScore - a.activityScore)
-    .slice(0, limit);
 }
 
 export function getGamesByGenreSlug(

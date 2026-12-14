@@ -29,14 +29,15 @@ export async function GET(
 
   const urlsXml = slice
     .map((g) => {
-      const actTime = g.lastActivityAt ? new Date(g.lastActivityAt).getTime() : 0;
-      const chgTime = g.statusChangedAt ? new Date(g.statusChangedAt).getTime() : 0;
-      const maxTs = Math.max(actTime, chgTime);
-      const lastmod = maxTs > 0 ? new Date(maxTs).toISOString().slice(0, 10) : "2026-10-01";
+      const checks = [g.storeCheckedAt, g.newsCheckedAt]
+        .map((value) => Date.parse(value ?? ""))
+        .filter(Number.isFinite);
+      const lastmod = checks.length
+        ? `\n    <lastmod>${new Date(Math.max(...checks)).toISOString()}</lastmod>`
+        : "";
 
       return `  <url>
-    <loc>${SITE_URL}/game/${g.slug}</loc>
-    <lastmod>${lastmod}</lastmod>
+    <loc>${SITE_URL}/game/${g.slug}</loc>${lastmod}
   </url>`;
     })
     .join("\n");
@@ -49,7 +50,7 @@ ${urlsXml}
   return new NextResponse(xml, {
     headers: {
       "Content-Type": "application/xml; charset=utf-8",
-      "Cache-Control": "public, max-age=3600, s-maxage=86400",
+      "Cache-Control": "public, max-age=0, must-revalidate",
     },
   });
 }
