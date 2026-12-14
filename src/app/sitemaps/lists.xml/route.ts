@@ -3,6 +3,7 @@ import { loadEvents } from "../../../lib/event-repository";
 import { loadCatalog } from "../../../lib/repository";
 import { isGenrePageIndexable } from "../../../lib/genre-stats";
 import { collectionPaths } from "../../../lib/collections";
+import { ALL_PUBLIC_GUIDE_PATHS } from "../../../lib/guides";
 import { SITE_URL } from "../../../lib/seo";
 
 export async function GET() {
@@ -25,8 +26,7 @@ export async function GET() {
     "/coming-to-1-0-soon",
     "/stats",
     "/methodology",
-    "/guides/steam-early-access-not-updated-warning",
-    "/guides/how-to-tell-if-early-access-game-is-abandoned",
+    ...ALL_PUBLIC_GUIDE_PATHS,
     ...indexableGenrePaths,
     ...collectionPaths(catalog),
   ];

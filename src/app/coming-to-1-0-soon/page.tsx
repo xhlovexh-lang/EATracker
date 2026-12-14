@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { loadCatalog } from "../../lib/repository";
 import { buildItemListJsonLd, pageUrls, SITE_URL } from "../../lib/seo";
 import { GameCard } from "../../components/game-card";
@@ -90,6 +91,41 @@ export default async function ComingTo10SoonPage() {
           ))}
         </div>
       )}
+
+      <nav
+        aria-label="Related EA Tracker pages"
+        className="mt-10 rounded-xl border border-slate-800 bg-slate-950/50 p-5"
+      >
+        <h2 className="text-sm font-semibold text-slate-100 mb-3">
+          Related guides
+        </h2>
+        <ul className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-slate-300">
+          <li>
+            <Link
+              href="/guides/find-early-access-games-approaching-1-0"
+              className="text-emerald-300 hover:underline"
+            >
+              How to find games approaching 1.0
+            </Link>
+          </li>
+          <li>
+            <Link
+              href="/guides/why-early-access-takes-years"
+              className="text-emerald-300 hover:underline"
+            >
+              Why Early Access can take years
+            </Link>
+          </li>
+          <li>
+            <Link
+              href="/left-early-access"
+              className="text-emerald-300 hover:underline"
+            >
+              Games that left Early Access
+            </Link>
+          </li>
+        </ul>
+      </nav>
     </div>
   );
 }

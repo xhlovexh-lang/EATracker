@@ -521,6 +521,22 @@ export default async function StatsPage() {
               Not-updated warning guide
             </Link>
           </li>
+          <li>
+            <Link
+              href="/guides/do-early-access-games-get-better-after-launch"
+              className="text-emerald-300 hover:underline"
+            >
+              Do games get better after launch?
+            </Link>
+          </li>
+          <li>
+            <Link
+              href="/guides/comparing-early-access-trackers"
+              className="text-emerald-300 hover:underline"
+            >
+              Comparing Early Access trackers
+            </Link>
+          </li>
         </ul>
       </nav>
 

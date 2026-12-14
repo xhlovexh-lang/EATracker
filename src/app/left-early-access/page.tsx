@@ -172,6 +172,49 @@ export default async function LeftEarlyAccessPage() {
           ))}
         </dl>
       </section>
+
+      <nav
+        aria-label="Related EA Tracker pages"
+        className="rounded-xl border border-slate-800 bg-slate-950/50 p-5"
+      >
+        <h2 className="text-sm font-semibold text-slate-100 mb-3">
+          Related guides
+        </h2>
+        <ul className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-slate-300">
+          <li>
+            <Link
+              href="/guides/check-updates-after-early-access"
+              className="text-emerald-300 hover:underline"
+            >
+              Check updates after Early Access
+            </Link>
+          </li>
+          <li>
+            <Link
+              href="/guides/post-1-0-update-trackers"
+              className="text-emerald-300 hover:underline"
+            >
+              Which tracker shows post-1.0 updates
+            </Link>
+          </li>
+          <li>
+            <Link
+              href="/guides/do-early-access-games-get-better-after-launch"
+              className="text-emerald-300 hover:underline"
+            >
+              Do games get better after launch?
+            </Link>
+          </li>
+          <li>
+            <Link
+              href="/data/ea-tracker-2026-12-14.csv"
+              className="text-emerald-300 hover:underline"
+            >
+              Dec 14, 2026 game-level CSV
+            </Link>
+          </li>
+        </ul>
+      </nav>
     </div>
   );
 }

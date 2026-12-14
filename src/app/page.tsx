@@ -189,6 +189,18 @@ export default async function HomePage() {
               >
                 Steam&apos;s 12-month note →
               </Link>
+              <Link
+                href="/guides/how-to-tell-if-early-access-game-is-abandoned"
+                className="text-slate-400 hover:text-emerald-400 hover:underline"
+              >
+                Abandoned-game checklist →
+              </Link>
+              <Link
+                href="/guides/do-early-access-games-get-better-after-launch"
+                className="text-slate-400 hover:text-emerald-400 hover:underline"
+              >
+                After-1.0 data brief →
+              </Link>
             </div>
           </div>
 
