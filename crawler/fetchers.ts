@@ -6,7 +6,8 @@ import {
 import {
   SteamAppDetailsEnvelopeSchema,
   SteamNewsResponseSchema,
-  SteamAppReviewsSchema,
+  SteamStoreItemsSchema,
+  SteamReviewItemSchema,
   SteamCmdInfoSchema,
   classifyNewsItem,
   isValidUnixTimestamp,
@@ -153,21 +154,50 @@ export async function fetchSteamDeveloperNews(
   return results;
 }
 
-export async function fetchSteamReviewSummary(appid: number) {
-  const url = `https://store.steampowered.com/appreviews/${appid}?json=1&language=all&purchase_type=all&num_per_page=0`;
-  const raw = await rateLimitedGetJson<unknown>("store.steampowered.com", url);
-  if (!raw) return null;
+export interface SteamReviewSummary {
+  reviewScoreDesc: string;
+  reviewPercentPositive: number;
+  totalReviews: number;
+  // Estimates for compatibility only. Never derive the displayed percentage from these.
+  totalPositive: number;
+  totalNegative: number;
+}
 
-  const parsed = SteamAppReviewsSchema.safeParse(raw);
-  if (!parsed.success || !parsed.data.query_summary) return null;
+const REVIEW_BATCH_SIZE = 50;
 
-  const q = parsed.data.query_summary;
-  return {
-    reviewScoreDesc: q.review_score_desc ?? "No user reviews",
-    totalPositive: q.total_positive ?? 0,
-    totalNegative: q.total_negative ?? 0,
-    totalReviews: q.total_reviews ?? 0,
-  };
+export async function fetchSteamReviewSummariesBatch(
+  appids: number[]
+): Promise<Map<number, SteamReviewSummary>> {
+  const ids = [...new Set(appids)];
+  const summaries = new Map<number, SteamReviewSummary>();
+  for (let i = 0; i < ids.length; i += REVIEW_BATCH_SIZE) {
+    const batch = ids.slice(i, i + REVIEW_BATCH_SIZE);
+    const input = {
+      ids: batch.map((appid) => ({ appid })),
+      context: { language: "english", country_code: "US" },
+      data_request: { include_reviews: true },
+    };
+    const url = new URL("https://api.steampowered.com/IStoreBrowseService/GetItems/v1/");
+    url.searchParams.set("input_json", JSON.stringify(input));
+    const raw = await rateLimitedGetJson<unknown>("api.steampowered.com", url.href);
+    const result = SteamStoreItemsSchema.safeParse(raw);
+    if (!result.success) continue;
+
+    for (const item of result.data.response.store_items) {
+      const parsed = SteamReviewItemSchema.safeParse(item);
+      if (!parsed.success || !batch.includes(parsed.data.appid)) continue;
+      const summary = parsed.data.reviews.summary_filtered;
+      const totalPositive = Math.round(summary.review_count * summary.percent_positive / 100);
+      summaries.set(parsed.data.appid, {
+        reviewScoreDesc: summary.review_score_label,
+        reviewPercentPositive: summary.percent_positive,
+        totalReviews: summary.review_count,
+        totalPositive,
+        totalNegative: summary.review_count - totalPositive,
+      });
+    }
+  }
+  return summaries;
 }
 
 export async function fetchSteamCmdBuildInfo(appid: number) {

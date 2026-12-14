@@ -52,6 +52,9 @@ export const games = pgTable(
     releaseDateRaw: text("release_date_raw"),
     comingSoon: boolean("coming_soon").default(false),
     reviewScoreDesc: text("review_score_desc"),
+    reviewPercentPositive: integer("review_percent_positive"),
+    reviewsCheckedAt: timestamp("reviews_checked_at", { withTimezone: true }),
+    // Estimated from the rounded Steam percentage for GetItems results.
     totalPositive: integer("total_positive").default(0),
     totalNegative: integer("total_negative").default(0),
     totalReviews: integer("total_reviews").default(0),

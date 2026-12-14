@@ -73,18 +73,22 @@ export const SteamNewsResponseSchema = z.object({
   }),
 });
 
-export const SteamAppReviewsSchema = z.object({
-  success: z.number(),
-  query_summary: z
-    .object({
-      num_reviews: z.number().optional(),
-      review_score: z.number().optional(),
-      review_score_desc: z.string().optional(),
-      total_positive: z.number().optional(),
-      total_negative: z.number().optional(),
-      total_reviews: z.number().optional(),
-    })
-    .optional(),
+// Validate items individually so one unavailable game cannot discard its neighbors.
+export const SteamStoreItemsSchema = z.object({
+  response: z.object({ store_items: z.array(z.unknown()) }),
+});
+
+export const SteamReviewItemSchema = z.object({
+  success: z.literal(1),
+  appid: z.number().int().positive(),
+  reviews: z.object({
+    summary_filtered: z.object({
+      review_count: z.number().int().nonnegative(),
+      percent_positive: z.number().int().min(0).max(100),
+      review_score: z.number().int().min(0).max(9),
+      review_score_label: z.string().trim().min(1),
+    }),
+  }),
 });
 
 export const SteamCmdInfoSchema = z.object({

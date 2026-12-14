@@ -47,6 +47,31 @@ docker run --rm --env-file /etc/eatracker/crawler.env --network eatracker-db_def
   ghcr.io/xhlovexh-lang/eatracker-crawler:latest seed-migrate
 ```
 
+## 首次升级评论任务
+
+在更换网站和爬虫镜像前备份数据库，用新爬虫镜像运行幂等的 `ensureSchema` 添加 `review_percent_positive`、`reviews_checked_at`。确保网站和爬虫都切到同一版本，再执行全量补录。以下命令适用于已设置 `runtime.env` 的生产机，先把文件里的 `CRAWLER_IMAGE` 改为新版本。脚本由 root 管理，容器凭据留在 `crawler.env`。
+
+```bash
+set -a
+. /etc/eatracker/runtime.env
+set +a
+docker run --rm --env-file /etc/eatracker/crawler.env --network "$CRAWLER_NETWORK" \
+  --entrypoint node "$CRAWLER_IMAGE" --import tsx -e \
+  'require("./src/db/migrate.ts").ensureSchema().then(r => { if (!r.ok) process.exit(1) })'
+# 完成网站和爬虫切换后执行，等待全量补录成功再启用新计时器
+/usr/local/lib/eatracker/crawler.sh refresh-reviews --all
+systemctl enable --now eatracker-crawler@refresh-reviews.timer
+```
+
+定时任务优先更新从未检查、随后是最久未检查的 500 款，每次 GetItems 请求最多 50 个 ID，无需 API key。没有有效摘要时保留旧数据和上次成功时间，计入失败。Steam 明确返回 0 条评论时也会记录检查时间。页面使用全语言好评率，正负评价数为兼容旧字段而估算。可用以下查询区分真正的零评论和缺失数据。
+
+```sql
+SELECT count(*) AS tracked, count(reviews_checked_at) AS checked,
+       count(*) FILTER (WHERE total_reviews > 0) AS with_reviews,
+       count(*) FILTER (WHERE total_reviews = 0 AND reviews_checked_at IS NOT NULL) AS confirmed_zero
+FROM games;
+```
+
 ## 3. 切换与验收
 
 先确认旧任务没有正在抓取，再把旧 cron 移出调度目录。保留原来的 `cron.env` 供回滚。用 `discover` 试跑一次，检查日志和数据库，成功后再启用定时器。
@@ -58,7 +83,7 @@ journalctl -u eatracker-crawler@discover -n 50 --no-pager
 ```
 
 ```bash
-systemctl enable --now eatracker-crawler@{discover,refresh-hot,refresh-news,refresh-store,refresh-players,rescore}.timer
+systemctl enable --now eatracker-crawler@{discover,refresh-hot,refresh-news,refresh-store,refresh-players,refresh-reviews,rescore}.timer
 systemctl list-timers --all 'eatracker-crawler@*'
 journalctl -u 'eatracker-crawler@*.service' -u 'eatracker-crawler-alert@*.service' --since today
 ```
@@ -72,9 +97,10 @@ journalctl -u 'eatracker-crawler@*.service' -u 'eatracker-crawler-alert@*.servic
 | refresh-news | 00:35 起每 3 小时 | 50 |
 | refresh-store | 01:05 起每 6 小时 | 50 |
 | refresh-players | 03:50 起每 6 小时 | 150 |
+| refresh-reviews | 每天 02:45 | 500 |
 | rescore | 每天 04:40 | 200 |
 
-连续观察 7 天，按北京时间检查六个任务每天的完成次数、失败数和实际新增数。异常中断要结合日志与 `notes` 排查。
+连续观察 7 天，按北京时间检查七个任务每天的完成次数、失败数和实际新增数。异常中断要结合日志与 `notes` 排查。
 
 ```sql
 SELECT (started_at AT TIME ZONE 'Asia/Shanghai')::date AS day, job,
@@ -93,7 +119,7 @@ GROUP BY 1 ORDER BY 1 DESC;
 只需退回旧版镜像时，在 `runtime.env` 指定已拉取的旧标签，下次任务会读取。要恢复原有 cron，先停用全部定时器，确认没有正在执行的服务和容器，再移回备份。
 
 ```bash
-systemctl disable --now eatracker-crawler@{discover,refresh-hot,refresh-news,refresh-store,refresh-players,rescore}.timer
+systemctl disable --now eatracker-crawler@{discover,refresh-hot,refresh-news,refresh-store,refresh-players,refresh-reviews,rescore}.timer
 systemctl list-units 'eatracker-crawler@*.service'
 docker ps --filter name=eatracker-crawler-
 # 等待上面列出的任务结束后执行

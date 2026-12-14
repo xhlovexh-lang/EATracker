@@ -36,6 +36,8 @@ export async function ensureSchema(databaseUrl = process.env.DATABASE_URL): Prom
         release_date_raw text,
         coming_soon boolean DEFAULT false,
         review_score_desc text,
+        review_percent_positive integer,
+        reviews_checked_at timestamptz,
         total_positive integer DEFAULT 0,
         total_negative integer DEFAULT 0,
         total_reviews integer DEFAULT 0,
@@ -55,6 +57,8 @@ export async function ensureSchema(databaseUrl = process.env.DATABASE_URL): Prom
       )
     `);
 
+    await pool.query(`ALTER TABLE games ADD COLUMN IF NOT EXISTS review_percent_positive integer`);
+    await pool.query(`ALTER TABLE games ADD COLUMN IF NOT EXISTS reviews_checked_at timestamptz`);
     await pool.query(`ALTER TABLE games ADD COLUMN IF NOT EXISTS tags text[] DEFAULT '{}'`);
     await pool.query(`ALTER TABLE games ADD COLUMN IF NOT EXISTS current_players integer`);
     await pool.query(

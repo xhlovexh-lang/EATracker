@@ -22,6 +22,7 @@ async function main() {
     "refresh-store",
     "refresh-news",
     "refresh-players",
+    "refresh-reviews",
     "rescore",
     "seed-migrate",
   ];
@@ -47,7 +48,9 @@ async function main() {
   if (!process.env.DATABASE_URL) {
     throw new Error("DATABASE_URL is required for crawler jobs");
   }
-  const result = await runCrawlJob(job);
+  const result = await runCrawlJob(job, undefined, {
+    allReviews: job === "refresh-reviews" && arg === "--all",
+  });
   console.log("[Crawler] result:", result);
   if (exceedsFailureThreshold(result.ok, result.failed)) {
     console.error(

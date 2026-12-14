@@ -17,6 +17,7 @@
     "crawler:refresh-store": "tsx crawler/index.ts refresh-store",
     "crawler:refresh-news": "tsx crawler/index.ts refresh-news",
     "crawler:refresh-players": "tsx crawler/index.ts refresh-players",
+    "crawler:refresh-reviews": "tsx crawler/index.ts refresh-reviews",
     "crawler:rescore": "tsx crawler/index.ts rescore",
     "crawler:seed-migrate": "tsx crawler/index.ts seed-migrate",
     "crawler:app": "tsx crawler/index.ts app",

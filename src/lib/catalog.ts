@@ -45,6 +45,7 @@ export interface GameRecord {
   eaStartDate: string | null;
   leftEaAt: string | null;
   reviewScoreDesc: string;
+  reviewPercentPositive?: number | null;
   totalPositive: number;
   totalNegative: number;
   totalReviews: number;
@@ -76,6 +77,18 @@ export interface GameRecord {
   statusChangedAt: string;
   announcements: GameAnnouncement[];
   monthlyTimeline: MonthlyActivityBin[];
+}
+
+/** Steam's rounded percentage cannot be recovered from estimated vote counts. */
+export function getReviewLabel(
+  game: Pick<GameRecord, "reviewScoreDesc" | "totalReviews" | "reviewPercentPositive">
+): string {
+  if (!game.totalReviews || game.reviewPercentPositive == null) return game.reviewScoreDesc;
+  const percent = `${game.reviewPercentPositive}% positive`;
+  // For fewer than ten reviews Steam supplies a count in place of a rating.
+  return /^\d+ user reviews?$/i.test(game.reviewScoreDesc)
+    ? percent
+    : `${game.reviewScoreDesc} (${percent})`;
 }
 
 export interface GlobalCatalogStats {

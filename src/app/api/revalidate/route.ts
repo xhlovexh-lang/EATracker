@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
+import { clearCatalogCache } from "../../../lib/repository";
 
 /**
  * On-demand ISR revalidation endpoint triggered by `/crawler` when a game's
- * status or lastActivityAt changes (Spec Section 6.6 & 14).
+ * status, activity, or Steam reviews change (Spec Section 6.6 & 14).
  */
 export async function POST(req: Request) {
   const secret = req.headers.get("x-revalidate-secret");
@@ -12,7 +13,18 @@ export async function POST(req: Request) {
   }
 
   try {
-    const body = (await req.json()) as { appid?: number; slug?: string };
+    const body = (await req.json()) as { appid?: number; slug?: string; reviewSlugs?: string[] };
+    if (body.reviewSlugs !== undefined) {
+      if (
+        !Array.isArray(body.reviewSlugs) ||
+        body.reviewSlugs.length > 500 ||
+        body.reviewSlugs.some((slug) => typeof slug !== "string" || !/^[a-z0-9-]+$/.test(slug))
+      ) {
+        return NextResponse.json({ error: "Invalid review slugs" }, { status: 400 });
+      }
+      for (const slug of body.reviewSlugs) revalidatePath(`/game/${slug}`);
+    }
+    clearCatalogCache();
     if (body.slug) {
       revalidatePath(`/game/${body.slug}`);
     }
