@@ -1,13 +1,14 @@
 import {
   DISCOVER_PAGE_SIZE,
   DISCOVER_PAGES_PER_RUN,
-  DISCOVER_SEARCH_LIMIT,
 } from "../src/config/discovery";
 import {
   SteamAppDetailsEnvelopeSchema,
   SteamNewsResponseSchema,
   SteamStoreItemsSchema,
   SteamReviewItemSchema,
+  SteamDiscoveryItemSchema,
+  SteamTagNamesSchema,
   SteamCmdInfoSchema,
   classifyNewsItem,
   isValidUnixTimestamp,
@@ -168,14 +169,38 @@ const REVIEW_BATCH_SIZE = 50;
 export async function fetchSteamReviewSummariesBatch(
   appids: number[]
 ): Promise<Map<number, SteamReviewSummary>> {
+  return (await fetchSteamCatalogBatch(appids, false)).summaries;
+}
+
+// Discovery and the daily review pass share GetItems requests. Failure to
+// resolve a tag must never erase an existing tag or a valid review summary.
+export async function fetchSteamCatalogBatch(appids: number[], enrich = true) {
   const ids = [...new Set(appids)];
+  const earlyAccess = new Set<number>();
+  const tags = new Map<number, string[]>();
+  const names = new Map<number, string>();
+  if (enrich && ids.length) {
+    const raw = await rateLimitedGetJson<unknown>(
+      "store.steampowered.com", "https://store.steampowered.com/tagdata/populartags/english"
+    );
+    const parsed = SteamTagNamesSchema.safeParse(raw);
+    if (parsed.success) {
+      for (const { tagid, name } of parsed.data) {
+        const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+        if (slug) names.set(tagid, slug);
+      }
+    }
+  }
   const summaries = new Map<number, SteamReviewSummary>();
   for (let i = 0; i < ids.length; i += REVIEW_BATCH_SIZE) {
     const batch = ids.slice(i, i + REVIEW_BATCH_SIZE);
     const input = {
       ids: batch.map((appid) => ({ appid })),
       context: { language: "english", country_code: "US" },
-      data_request: { include_reviews: true },
+      data_request: {
+        include_reviews: true,
+        ...(enrich && { include_release: true, include_tags: true, include_tag_count: 20 }),
+      },
     };
     const url = new URL("https://api.steampowered.com/IStoreBrowseService/GetItems/v1/");
     url.searchParams.set("input_json", JSON.stringify(input));
@@ -184,6 +209,15 @@ export async function fetchSteamReviewSummariesBatch(
     if (!result.success) continue;
 
     for (const item of result.data.response.store_items) {
+      if (enrich) {
+        const details = SteamDiscoveryItemSchema.safeParse(item);
+        if (details.success && batch.includes(details.data.appid)) {
+          const { appid, release, tags: steamTags } = details.data;
+          if (release?.is_early_access && !release.is_coming_soon) earlyAccess.add(appid);
+          const slugs = (steamTags ?? []).flatMap(({ tagid }) => names.get(tagid) ?? []);
+          if (slugs.length) tags.set(appid, [...new Set(slugs)]);
+        }
+      }
       const parsed = SteamReviewItemSchema.safeParse(item);
       if (!parsed.success || !batch.includes(parsed.data.appid)) continue;
       const summary = parsed.data.reviews.summary_filtered;
@@ -197,7 +231,7 @@ export async function fetchSteamReviewSummariesBatch(
       });
     }
   }
-  return summaries;
+  return { summaries, earlyAccess, tags };
 }
 
 export async function fetchSteamCmdBuildInfo(appid: number) {
@@ -226,15 +260,15 @@ export async function fetchSteamCmdBuildInfo(appid: number) {
 export async function discoverEarlyAccessCandidateAppIds(
   maxPages = DISCOVER_PAGES_PER_RUN,
   startOffset = 0
-): Promise<number[]> {
+) {
+  let nextOffset = startOffset;
   const appIds = new Set<number>();
 
   // Steam Store Search with tags=493 (Early Access) & category1=998 (Games only).
   // Note: results include graduated titles — genre 70 must be confirmed via appdetails.
   for (let page = 0; page < maxPages; page++) {
     const start = startOffset + page * DISCOVER_PAGE_SIZE;
-    if (start >= DISCOVER_SEARCH_LIMIT) break;
-    const url = `https://store.steampowered.com/search/results/?query&start=${start}&count=${DISCOVER_PAGE_SIZE}&infinite=1&tags=493&category1=998&cc=us&l=english`;
+    const url = `https://store.steampowered.com/search/results/?query&start=${start}&count=${DISCOVER_PAGE_SIZE}&infinite=1&tags=493&category1=998&hidecomingsoon=1&cc=us&l=english`;
     const raw = await rateLimitedGetJson<{ results_html?: string; total_count?: number }>(
       "store.steampowered.com",
       url
@@ -242,7 +276,10 @@ export async function discoverEarlyAccessCandidateAppIds(
     if (typeof raw?.results_html !== "string") {
       throw new Error(`Steam search failed at offset ${start}`);
     }
-    if (!raw.results_html) break;
+    if (!raw.results_html.trim()) {
+      nextOffset = 0;
+      break;
+    }
 
     const regex = /data-ds-appid="(\d+)"/g;
     let match: RegExpExecArray | null;
@@ -251,10 +288,14 @@ export async function discoverEarlyAccessCandidateAppIds(
       if (Number.isFinite(id)) appIds.add(id);
     }
 
-    if (raw.total_count != null && start + DISCOVER_PAGE_SIZE >= raw.total_count) break;
+    nextOffset = start + DISCOVER_PAGE_SIZE;
+    if (raw.total_count != null && nextOffset >= raw.total_count) {
+      nextOffset = 0;
+      break;
+    }
   }
 
-  return Array.from(appIds);
+  return { candidates: Array.from(appIds), nextOffset };
 }
 
 /**

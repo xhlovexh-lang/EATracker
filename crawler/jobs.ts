@@ -12,9 +12,7 @@ import {
 import {
   CRON_BATCH_SIZE,
   DISCOVERY_TARGET_GAMES,
-  DISCOVER_PAGE_SIZE,
   DISCOVER_PAGES_PER_RUN,
-  DISCOVER_SEARCH_LIMIT,
 } from "../src/config/discovery";
 import { STATUS_CONFIG } from "../src/config/status";
 import { evaluateGameStatus, maxDate } from "../src/lib/status-engine";
@@ -27,6 +25,7 @@ import {
   fetchSteamCmdBuildInfo,
   fetchSteamDeveloperNews,
   fetchSteamReviewSummariesBatch,
+  fetchSteamCatalogBatch,
   type SteamReviewSummary,
 } from "./fetchers";
 
@@ -59,30 +58,29 @@ async function setCrawlCursor(job: string, cursor: string | null) {
     });
 }
 
-export function nextDiscoveryOffset(offset: number, pages: number): number {
-  const next = offset + pages * DISCOVER_PAGE_SIZE;
-  return next >= DISCOVER_SEARCH_LIMIT ? 0 : next;
-}
-
 export function discoveryBatch(
-  candidates: number[],
-  tracked: { appid: number }[],
+  unseen: number[],
+  earlyAccess: ReadonlySet<number>,
   batchSize: number
 ): number[] {
-  const known = new Set(tracked.map(({ appid }) => appid));
-  const unseen = candidates.filter((id) => !known.has(id));
-  if (unseen.length <= batchSize) return unseen;
-
-  // A Steam tag can outlive EA. Rotate the sample so repeated non-EA
-  // results at the front of a page cannot starve later candidates.
-  const start = Math.floor(Math.random() * unseen.length);
-  return Array.from({ length: batchSize }, (_, i) => unseen[(start + i) % unseen.length]);
+  // Keep appdetails as the authority. Missing GetItems signals should
+  // still get a chance if there are too few confirmed EA candidates.
+  const preferred = unseen.filter((id) => earlyAccess.has(id));
+  const fallback = unseen.filter((id) => !earlyAccess.has(id));
+  function sample(ids: number[], count: number) {
+    if (ids.length <= count) return ids;
+    const start = Math.floor(Math.random() * ids.length);
+    return Array.from({ length: count }, (_, i) => ids[(start + i) % ids.length]!);
+  }
+  const batch = sample(preferred, batchSize);
+  return batch.concat(sample(fallback, batchSize - batch.length));
 }
 
 export async function syncSingleApp(
   appid: number,
   options?: {
     pendingSlugs?: Set<string>;
+    tags?: string[];
     includePlayers?: boolean;
     includeEaPlan?: boolean;
     reviewBatch?: ReadonlyMap<number, SteamReviewSummary>;
@@ -178,6 +176,7 @@ export async function syncSingleApp(
       developers: store.developers ?? [],
       publishers: store.publishers ?? [],
       genres: store.genres ?? [],
+      tags: options?.tags ?? [],
       headerImage: store.headerImage,
       shortDescription: store.shortDescription,
       isEarlyAccess: store.isEarlyAccess ?? false,
@@ -442,19 +441,22 @@ export async function runCrawlJob(
       } else {
         const cursorRaw = await getCrawlCursor("discover");
         const offset = Number.parseInt(cursorRaw ?? "0", 10) || 0;
-        const candidates = await discoverEarlyAccessCandidateAppIds(DISCOVER_PAGES_PER_RUN, offset);
+        const { candidates, nextOffset } = await discoverEarlyAccessCandidateAppIds(DISCOVER_PAGES_PER_RUN, offset);
         const tracked = candidates.length
           ? await db.select({ appid: games.appid }).from(games).where(inArray(games.appid, candidates))
           : [];
-        const batch = discoveryBatch(candidates, tracked, batchSize);
-        notes = `offset=${offset} candidates=${candidates.length} known=${tracked.length} trackedEa=${trackedEa}`;
+        const known = new Set(tracked.map((g) => g.appid));
+        const unseen = candidates.filter((id) => !known.has(id));
+        const { summaries, earlyAccess, tags } = await fetchSteamCatalogBatch(unseen);
+        const batch = discoveryBatch(unseen, earlyAccess, batchSize);
+        notes = `offset=${offset} candidates=${candidates.length} known=${known.size} trackedEa=${trackedEa} preferred=${earlyAccess.size}`;
 
-        const reviewBatch = await fetchSteamReviewSummariesBatch(batch);
         for (const id of batch) {
           try {
             const success = await syncSingleApp(id, {
               pendingSlugs,
-              reviewBatch,
+              reviewBatch: summaries,
+              tags: tags.get(id),
               includePlayers: true,
               includeEaPlan: false,
             });
@@ -465,27 +467,34 @@ export async function runCrawlJob(
           }
         }
 
-        const nextOffset = nextDiscoveryOffset(offset, DISCOVER_PAGES_PER_RUN);
+        const added = batch.length
+          ? await db.select({ appid: games.appid }).from(games).where(inArray(games.appid, batch))
+          : [];
         await setCrawlCursor("discover", String(nextOffset));
-        notes += `; processed=${ok + failed} nextOffset=${nextOffset}`;
+        notes += `; processed=${ok + failed} added=${added.length} nextOffset=${nextOffset}`;
       }
     } else if (job === "refresh-reviews") {
       const query = db
-        .select({ appid: games.appid, slug: games.slug, totalReviews: games.totalReviews })
+        .select({ appid: games.appid, slug: games.slug, tags: games.tags, totalReviews: games.totalReviews })
         .from(games)
         .orderBy(sql`${games.reviewsCheckedAt} ASC NULLS FIRST`, asc(games.appid));
       const rows = await (options?.allReviews ? query : query.limit(500));
-      const summaries = await fetchSteamReviewSummariesBatch(rows.map((g) => g.appid));
+      const { summaries, tags } = await fetchSteamCatalogBatch(rows.map((g) => g.appid));
+      let tagged = 0;
       for (const game of rows) {
         const reviews = summaries.get(game.appid);
-        if (!reviews) {
-          failed++;
-          continue;
-        }
+        const missingTags = !game.tags?.length && tags.get(game.appid);
+        if (!reviews) failed++;
+        if (!reviews && !missingTags) continue;
         await db.update(games)
-          .set({ ...reviews, reviewsCheckedAt: new Date() })
+          .set({
+            ...(reviews && { ...reviews, reviewsCheckedAt: new Date() }),
+            ...(missingTags && { tags: missingTags }),
+          })
           .where(eq(games.appid, game.appid));
         pendingSlugs.add(game.slug);
+        if (missingTags) tagged++;
+        if (!reviews) continue;
         // Re-evaluate the existing thin-content rule only when its input crosses the threshold.
         const min = STATUS_CONFIG.minIndexableReviews;
         if (((game.totalReviews ?? 0) < min) !== (reviews.totalReviews < min)) {
@@ -493,7 +502,7 @@ export async function runCrawlJob(
         }
         ok++;
       }
-      notes = `selected=${rows.length} reviewed=${ok} unavailable=${failed}`;
+      notes = `selected=${rows.length} reviewed=${ok} tagged=${tagged} unavailable=${failed}`;
     } else if (job === "rescore") {
       const cursorRaw = await getCrawlCursor("rescore");
       const offset = Number.parseInt(cursorRaw ?? "0", 10) || 0;

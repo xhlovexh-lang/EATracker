@@ -268,9 +268,9 @@ export default async function StatsPage() {
             <strong>
               In our tracked catalog — 12+ Months Without Steam Activity:
             </strong>{" "}
-            {idleCount.toLocaleString()} games ({idleShareLabel}) combine Likely
-            Abandoned ({stats.abandonedCount.toLocaleString()}) and long-term
-            Stalled projects ({stats.stalledCount.toLocaleString()}).
+            {idleCount.toLocaleString()} games ({idleShareLabel}) last showed recorded
+            Steam activity at least 365 days ago. Games with no known activity date
+            are excluded from this count.
           </li>
           <li>
             <strong>In our tracked catalog — Actively Maintained:</strong>{" "}

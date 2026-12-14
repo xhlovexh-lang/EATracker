@@ -70,5 +70,7 @@ it("sends authenticated batches through the handler and refreshes game and list 
   expect(clearCatalogCache).toHaveBeenCalledTimes(2);
   expect(revalidatePath).toHaveBeenCalledWith("/game/slug-500");
   expect(revalidatePath).toHaveBeenCalledWith("/genre/[genre]", "page");
+  expect(revalidatePath).toHaveBeenCalledWith("/genre/[genre]/[status]", "page");
+  expect(revalidatePath).toHaveBeenCalledWith("/lists/[list]", "page");
   expect(revalidatePath).toHaveBeenCalledWith("/longest-early-access-games");
 });

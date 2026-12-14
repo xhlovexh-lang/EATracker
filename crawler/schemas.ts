@@ -78,6 +78,21 @@ export const SteamStoreItemsSchema = z.object({
   response: z.object({ store_items: z.array(z.unknown()) }),
 });
 
+export const SteamDiscoveryItemSchema = z.object({
+  success: z.literal(1),
+  appid: z.number().int().positive(),
+  release: z.object({
+    is_early_access: z.boolean().optional(),
+    is_coming_soon: z.boolean().optional(),
+  }).optional(),
+  tags: z.array(z.object({ tagid: z.number().int().positive() })).optional(),
+});
+
+export const SteamTagNamesSchema = z.array(z.object({
+  tagid: z.number().int().positive(),
+  name: z.string().trim().min(1),
+}));
+
 export const SteamReviewItemSchema = z.object({
   success: z.literal(1),
   appid: z.number().int().positive(),

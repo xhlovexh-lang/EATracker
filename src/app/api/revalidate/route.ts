@@ -26,6 +26,8 @@ export async function POST(req: Request) {
   clearCatalogCache();
   for (const slug of new Set(slugs)) revalidatePath(`/game/${slug}`);
   revalidatePath("/genre/[genre]", "page");
+  revalidatePath("/genre/[genre]/[status]", "page");
+  revalidatePath("/lists/[list]", "page");
   revalidatePath("/longest-early-access-games");
   revalidatePath("/sitemap.xml");
   revalidatePath("/sitemaps/lists.xml");

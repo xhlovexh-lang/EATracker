@@ -5,20 +5,18 @@ import { SiteHeader } from "../components/site-header";
 import { SiteFooter } from "../components/site-footer";
 import { SITE_NAME, SITE_URL } from "../lib/seo";
 
-const trackedCount = "10,482+";
-
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
     default: `Is That Early Access Game Abandoned? | ${SITE_NAME}`,
     template: `%s | ${SITE_NAME}`,
   },
-  description: `We track ${trackedCount} popular Steam Early Access games' patch notes, developer community announcements, and depot build timestamps daily to verify whether a game is active, stalled, or abandoned.`,
+  description: `Check Steam Early Access patch notes, developer announcements and public builds to see which games are still being updated.`,
   openGraph: {
     type: "website",
     siteName: SITE_NAME,
     title: `Is That Early Access Game Abandoned? | ${SITE_NAME}`,
-    description: `Daily automated audit of ${trackedCount} Steam Early Access games. Check last patch date, developer post frequency, and 1.0 graduation status before you buy.`,
+    description: `Track Steam Early Access games. Check last patch date, developer post frequency, and 1.0 graduation status before you buy.`,
     url: SITE_URL,
   },
   robots: {

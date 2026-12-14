@@ -28,7 +28,6 @@ function positiveInt(value: string | undefined, fallback: number): number {
 export const CRON_BATCH_SIZE = positiveInt(process.env.CRAWL_BATCH_SIZE, 8);
 export const DISCOVER_PAGES_PER_RUN = positiveInt(process.env.DISCOVER_PAGES_PER_RUN, 2);
 export const DISCOVER_PAGE_SIZE = 100;
-export const DISCOVER_SEARCH_LIMIT = 10_000;
 
 /** Sitemap shard size (Spec §9.4). */
 export const SITEMAP_SHARD_SIZE = 5_000;

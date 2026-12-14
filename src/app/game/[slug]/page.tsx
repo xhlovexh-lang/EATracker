@@ -17,7 +17,6 @@ import {
   getDeveloperStatement,
   getReviewLabel,
   getLastUpdateAt,
-  isKnownGenreSlug,
   JSON_SNAPSHOT_DATE,
 } from "../../../lib/catalog";
 import {
@@ -122,7 +121,7 @@ export default async function GameDetailPage({
   const developerStatement = getDeveloperStatement(game);
   const introOverride = getGameIntroOverride(game.appid);
   const lastUpdateAt = getLastUpdateAt(game);
-  const genreTags = game.tags.filter((tag) => isKnownGenreSlug(tag));
+  const genreTags = game.tags.filter((tag) => catalog.genres.some((genre) => genre.slug === tag));
   const lastCheckedUtc = formatUtcDate(new Date().toISOString());
 
   // Never show prices for KSP2 (and skip store price CTA wording there).
