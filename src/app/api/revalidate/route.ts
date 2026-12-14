@@ -33,6 +33,10 @@ export async function POST(req: Request) {
   revalidatePath("/sitemaps/lists.xml");
   revalidatePath("/");
   revalidatePath("/abandoned-early-access-games");
+  revalidatePath("/this-week");
+  revalidatePath("/this-week/[week]", "page");
+  revalidatePath("/just-went-stalled");
+  revalidatePath("/revived-early-access-games");
   revalidatePath("/recently-updated-early-access-games");
   revalidatePath("/left-early-access");
   revalidatePath("/recently-left-early-access");

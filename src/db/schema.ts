@@ -154,6 +154,24 @@ export const gameStatus = pgTable(
   ]
 );
 
+export type StatusEventKind = "left_ea" | "went_stalled" | "revived" | "major_update" | "delisted";
+
+export const statusEvents = pgTable(
+  "status_events",
+  {
+    id: serial("id").primaryKey(),
+    appid: integer("appid").notNull().references(() => games.appid, { onDelete: "cascade" }),
+    kind: text("kind").$type<StatusEventKind>().notNull(),
+    fromStatus: text("from_status").$type<GameStatusType>(),
+    toStatus: text("to_status").$type<GameStatusType>(),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("status_events_time_idx").on(t.occurredAt.desc()),
+    index("status_events_app_time_idx").on(t.appid, t.occurredAt.desc()),
+  ]
+);
+
 export const slugHistory = pgTable("slug_history", {
   oldSlug: text("old_slug").primaryKey(),
   appid: integer("appid")

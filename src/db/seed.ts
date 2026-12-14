@@ -1,6 +1,6 @@
 import { Pool } from "pg";
 import { getDb } from "./index";
-import { games, gameStatus, newsItems } from "./schema";
+import { games, gameStatus, newsItems, statusEvents } from "./schema";
 import type { GameRecord } from "../lib/catalog";
 import importedGames from "../../data/imported-games.json";
 
@@ -88,6 +88,17 @@ async function insertGameIfMissing(
       computedAt: new Date(),
     })
     .onConflictDoNothing({ target: gameStatus.appid });
+
+  // Fresh databases run the schema migration before the JSON seed exists.
+  const evidence = toTimestamp(game.isEarlyAccess ? game.lastShipAt : game.leftEaAt);
+  if (evidence && evidence <= new Date() && !game.delisted) {
+    await db.insert(statusEvents).values({
+      appid: game.appid,
+      kind: game.isEarlyAccess ? "major_update" : "left_ea",
+      toStatus: game.isEarlyAccess ? null : "left_early_access",
+      occurredAt: evidence,
+    });
+  }
 
   for (const a of game.announcements ?? []) {
     await db

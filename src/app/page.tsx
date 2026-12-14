@@ -1,3 +1,4 @@
+import { ActivityLinks } from "../components/activity-pages";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
@@ -162,6 +163,7 @@ export default async function HomePage() {
 
       {/* Main Directory & List Entry Cards */}
       <div className="mx-auto max-w-6xl px-4 py-12 space-y-14">
+        <ActivityLinks />
         <section>
           <div className="flex items-center justify-between mb-5">
             <div>
