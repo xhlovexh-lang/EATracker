@@ -12,6 +12,7 @@ import {
 import {
   catalogShare,
 } from "../lib/catalog";
+import { rankings } from "../lib/collections";
 import { loadCatalog } from "../lib/repository";
 import { GameSearchAutocomplete } from "../components/game-search";
 import { GameCard } from "../components/game-card";
@@ -19,22 +20,24 @@ import { SITE_URL } from "../lib/seo";
 
 export const revalidate = 86400; // ISR 1 day per Spec Section 7
 
-const trackedCount = "10,482+";
+function catalogDescription(count: string) {
+  return `Track ${count} current and former Steam Early Access games. Compare patch histories, developer announcements and 1.0 releases before you buy.`;
+}
 
-export const metadata: Metadata = {
-  description: `We track ${trackedCount} popular Steam Early Access games' updates, patch notes, and developer announcements daily.`,
-  alternates: {
-    canonical: SITE_URL,
-  },
-  openGraph: {
-    url: SITE_URL,
-    description: `Daily automated audit of ${trackedCount} Steam Early Access games. Check last patch date, developer post frequency, and 1.0 graduation status before you buy.`,
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { gameCount } = await loadCatalog();
+  const description = catalogDescription(gameCount.toLocaleString("en-US"));
+  return {
+    description,
+    alternates: { canonical: SITE_URL },
+    openGraph: { url: SITE_URL, description },
+  };
+}
 
 export default async function HomePage() {
   const catalog = await loadCatalog();
   const games = catalog.games;
+  const trackedCount = catalog.gameCount.toLocaleString("en-US");
   const GLOBAL_CATALOG_STATS = catalog.stats;
   const GENRE_CATEGORIES = catalog.genres;
 
@@ -56,7 +59,7 @@ export default async function HomePage() {
     "@type": "WebSite",
     name: "EA Tracker",
     url: SITE_URL,
-    description: `We track ${trackedCount} popular Steam Early Access games' updates, patch notes, and developer announcements daily.`,
+    description: catalogDescription(trackedCount),
     potentialAction: {
       "@type": "SearchAction",
       target: `${SITE_URL}/abandoned-early-access-games?q={search_term_string}`,
@@ -86,8 +89,7 @@ export default async function HomePage() {
             Is That Early Access Game Abandoned?
           </h1>
           <p className="mx-auto max-w-2xl text-base sm:text-lg text-slate-300 mb-8">
-            We track {trackedCount} popular Steam Early Access games&apos; updates and
-            developer posts, daily. Get an instant, evidence-backed verdict before you buy.
+            {catalogDescription(trackedCount)}
           </p>
 
           <div className="mx-auto max-w-2xl text-left">
@@ -117,7 +119,7 @@ export default async function HomePage() {
               <p className="mt-1 text-2xl font-bold font-mono text-slate-100">
                 {trackedCount}
               </p>
-              <p className="mt-0.5 text-[11px] text-slate-400">Genre ID 70 verified</p>
+              <p className="mt-0.5 text-[11px] text-slate-400">Includes games that reached 1.0</p>
             </div>
             <div className="rounded-xl border border-emerald-500/25 bg-emerald-950/15 p-4">
               <p className="text-xs text-emerald-300">Active (&le;90d)</p>
@@ -127,14 +129,14 @@ export default async function HomePage() {
               <p className="mt-0.5 text-[11px] text-slate-400">{catalogShare(GLOBAL_CATALOG_STATS.activeCount, GLOBAL_CATALOG_STATS.totalTracked)}</p>
             </div>
             <div className="rounded-xl border border-amber-500/25 bg-amber-950/15 p-4">
-              <p className="text-xs text-amber-300">Slowing (91–180d)</p>
+              <p className="text-xs text-amber-300">Slowing</p>
               <p className="mt-1 text-2xl font-bold font-mono text-amber-400">
                 {GLOBAL_CATALOG_STATS.slowingCount.toLocaleString()}
               </p>
               <p className="mt-0.5 text-[11px] text-slate-400">{catalogShare(GLOBAL_CATALOG_STATS.slowingCount, GLOBAL_CATALOG_STATS.totalTracked)}</p>
             </div>
             <div className="rounded-xl border border-orange-500/25 bg-orange-950/15 p-4">
-              <p className="text-xs text-orange-300">Stalled (6–12m)</p>
+              <p className="text-xs text-orange-300">Stalled</p>
               <p className="mt-1 text-2xl font-bold font-mono text-orange-400">
                 {GLOBAL_CATALOG_STATS.stalledCount.toLocaleString()}
               </p>
@@ -282,6 +284,17 @@ export default async function HomePage() {
                 See recent graduations <ArrowRight className="h-3.5 w-3.5" />
               </span>
             </Link>
+            {rankings(games).filter((item) => item.games.length).map((item) => (
+              <Link key={item.path} href={item.path}
+                className="group rounded-xl border border-emerald-500/30 bg-emerald-950/10 p-5 hover:border-emerald-500/60">
+                <BarChart3 className="mb-3 h-6 w-6 text-emerald-400" />
+                <h3 className="font-bold text-slate-100">{item.title}</h3>
+                <p className="mt-1 text-xs leading-relaxed text-slate-400">{item.rule}</p>
+                <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-emerald-300">
+                  Explore {item.games.length} games <ArrowRight className="h-3.5 w-3.5" />
+                </span>
+              </Link>
+            ))}
           </div>
         </section>
 

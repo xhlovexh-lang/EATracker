@@ -186,7 +186,7 @@ function median(values: number[]): number {
   return Math.round(value);
 }
 
-export function buildCatalogStatsFromGames(games: GameRecord[]): GlobalCatalogStats {
+export function buildCatalogStatsFromGames(games: GameRecord[], now = new Date()): GlobalCatalogStats {
   const count = (status: GameRecord["status"]) => games.filter((game) => game.status === status).length;
   const activeCount = count("active");
   const slowingCount = count("slowing");
@@ -217,14 +217,16 @@ export function buildCatalogStatsFromGames(games: GameRecord[]): GlobalCatalogSt
     stalledCount,
     abandonedCount,
     leftEaCount,
-    overOneYearNoUpdate: stalledCount + abandonedCount,
+    overOneYearNoUpdate: games.filter((game) =>
+      game.lastActivityAt && Date.parse(game.lastActivityAt) <= now.getTime() - 365 * 86_400_000
+    ).length,
     medianEaMonths: median(
       games
         .map((game) => game.eaDurationDays)
         .filter((days): days is number => days !== null)
         .map((days) => Math.round(days / 30))
     ),
-    lastGlobalSyncUtc: new Date().toISOString(),
+    lastGlobalSyncUtc: now.toISOString(),
     yearlyCohortStats: [...years.values()].sort((a, b) => a.year - b.year),
   };
 }

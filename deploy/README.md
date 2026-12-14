@@ -36,7 +36,7 @@ DISCOVER_PAGES_PER_RUN=5
 ```
 
 - 替换数据库用户名、密码和库名，密码中的 URL 特殊字符需编码。站点地址不要带末尾斜杠。刷新页面时使用与网站一致的 `REVALIDATE_SECRET`。目前的 Steam 接口允许留空 API key。
-- 批次和页数默认分别为 8、2。建议先用 50、5，观察耗时及限流后在 40–60、5–10 之间调整。每页 100 条，到 10,000 回绕。批次限制的是候选处理数，Steam 标签中还会包含已转正的游戏。实际新增数查 `games.first_seen_at`。
+- 批次和页数默认分别为 8、2。建议先用 50、5，观察耗时及限流后在 40–60、5–10 之间调整。每页 100 条，按 Steam 返回的总数或空页回绕。先排除已收录和未发售的候选，批量查询 GetItems 并优先处理标记为 EA 的游戏，入库仍需 appdetails 验证类型和 Genre 70。日志中的 processed 为尝试数，added 为此前未跟踪且本轮后已入库的数量。每日 refresh-reviews 同时补齐缺失标签，首次可按下文运行全库补录。
 - 网站保留默认小批次。手动调用 `/api/cron/*` 需配置 `CRON_SECRET` 并发送 Bearer 密钥或 `x-cron-secret`。定时器直接运行 CLI。GitHub Actions 的手动爬虫仅供应急，不要为它开放数据库公网访问。手动 HTTP 和 Actions 不共享 VPS 文件锁。
 - 如需告警，另建权限为 600 的 `/etc/eatracker/alert.env`，写入 `ALERT_WEBHOOK_URL=https://...`。接收端需支持 JSON 的 `text` 字段。任务异常退出或失败比例超过 10% 时，systemd 触发通知。没有此文件时只记日志。Webhook 地址不传入爬虫容器。
 

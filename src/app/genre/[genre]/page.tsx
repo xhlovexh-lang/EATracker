@@ -4,8 +4,10 @@ import { notFound } from "next/navigation";
 import {
   getGamesByGenreSlug,
   isKnownGenreSlug,
+  JSON_SNAPSHOT_DATE,
 } from "../../../lib/catalog";
 import { loadCatalog } from "../../../lib/repository";
+import { genreCollections } from "../../../lib/collections";
 import { buildGenrePageStats } from "../../../lib/genre-stats";
 import { buildItemListJsonLd, SITE_URL } from "../../../lib/seo";
 import { GameCard } from "../../../components/game-card";
@@ -135,7 +137,8 @@ export default async function GenreDirectoryPage({
     name: cat.name.replace(/(^|\s)\S/g, (t) => t.toUpperCase()),
   };
 
-  const stats = buildGenrePageStats(games, resolved.name);
+  const stats = buildGenrePageStats(games, resolved.name,
+    catalog.source === "json-fallback" ? new Date(JSON_SNAPSHOT_DATE) : new Date());
 
   const schema = buildItemListJsonLd({
     title: `${resolved.name} Steam Early Access Games`,
@@ -174,6 +177,14 @@ export default async function GenreDirectoryPage({
         </p>
       </div>
 
+      <nav aria-label="Browse by activity" className="mb-6 flex flex-wrap gap-2">
+        {genreCollections(resolved, games).filter((item) => item.games.length).map((item) => (
+          <Link key={item.path} href={item.path}
+            className="rounded-lg border border-emerald-500/30 px-3 py-2 text-sm text-emerald-300 hover:bg-emerald-950">
+            {STATUS_META[item.games[0]!.status].shortLabel} · {item.games.length}
+          </Link>
+        ))}
+      </nav>
       <div className="mb-8 flex flex-wrap gap-2 text-xs">
         {catalog.genres.slice(0, 40).map((c) => (
           <Link

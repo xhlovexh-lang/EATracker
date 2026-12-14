@@ -10,9 +10,6 @@ import {
 /** Re-export so genre pages/tests share one threshold with discovery config. */
 export { MIN_GAMES_FOR_GENRE_INDEX };
 
-/** Snapshot date aligned with status evaluation in the catalog. */
-const GENRE_STATS_NOW = new Date("2026-10-19T12:00:00Z");
-
 export const GENRE_STATUS_ORDER = [
   "active",
   "slowing",
@@ -96,10 +93,10 @@ function sharePercent(count: number, total: number): number {
   return Math.round((count / total) * 1000) / 10;
 }
 
-function toHighlight(game: GameRecord): GenreHighlightGame {
+function toHighlight(game: GameRecord, now: Date): GenreHighlightGame {
   const lastActivityAt = game.lastActivityAt;
   const daysSinceActivity = lastActivityAt
-    ? daysBetweenUtc(new Date(lastActivityAt), GENRE_STATS_NOW)
+    ? daysBetweenUtc(new Date(lastActivityAt), now)
     : null;
   return {
     appid: game.appid,
@@ -122,7 +119,8 @@ function activityTimestamp(game: GameRecord): number {
  */
 export function buildGenrePageStats(
   games: GameRecord[],
-  genreName: string
+  genreName: string,
+  now = new Date()
 ): GenrePageStats {
   const total = games.length;
   const countByStatus = (status: GameStatusType) =>
@@ -150,7 +148,7 @@ export function buildGenrePageStats(
   const recentlyUpdated = [...withActivity]
     .sort((a, b) => activityTimestamp(b) - activityTimestamp(a))
     .slice(0, 5)
-    .map(toHighlight);
+    .map((game) => toHighlight(game, now));
 
   const longestGap = [...games]
     .sort((a, b) => {
@@ -164,7 +162,7 @@ export function buildGenrePageStats(
       return ta - tb;
     })
     .slice(0, 5)
-    .map(toHighlight);
+    .map((game) => toHighlight(game, now));
 
   const stats: Omit<GenrePageStats, "summary"> = {
     genreName,

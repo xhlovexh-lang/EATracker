@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { loadCatalog } from "../../../lib/repository";
 import { isGenrePageIndexable } from "../../../lib/genre-stats";
+import { collectionPaths } from "../../../lib/collections";
 import { SITE_URL } from "../../../lib/seo";
 
 export async function GET() {
@@ -26,6 +27,7 @@ export async function GET() {
     "/guides/steam-early-access-not-updated-warning",
     "/guides/how-to-tell-if-early-access-game-is-abandoned",
     ...indexableGenrePaths,
+    ...collectionPaths(catalog),
   ];
 
   const urlsXml = staticPaths
