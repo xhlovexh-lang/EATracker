@@ -72,6 +72,18 @@ SELECT count(*) AS tracked, count(reviews_checked_at) AS checked,
 FROM games;
 ```
 
+## 首次升级周报和状态事件
+
+在切换网站和爬虫前备份数据库。用新爬虫镜像执行上面的 `ensureSchema` 命令，或在已配置数据库连接的仓库执行 `pnpm db:migrate`。本次无需重跑评论任务。首次引入 Drizzle 迁移的 `0000_baseline` 兼容已通过 `ensureSchema` 初始化的表，`0001_status_events` 增加事件表和两项时间索引。
+
+首次迁移按已有日期为每款未下架游戏最多补一条记录，在 EA 的游戏取最近补丁或构建时间，已离开 EA 的游戏取已知离开日期。没有日期的跳过。`crawl_state` 中的 `status_events_baseline_v1` 保证不会重复补录。历史停滞、恢复时间无法从单次快照推断，切换后才开始采集。
+
+核对 `/this-week` 和 `/sitemaps/lists.xml`。周报使用 UTC 的 ISO 周，当周规范网址为 `/this-week`，跨周后使用固定的 `/this-week/YYYY-wNN`。少于 5 条公开变化的周报和空名单不进入 sitemap。可用以下查询核对采集结果。
+
+```sql
+SELECT kind, count(*), max(occurred_at) FROM status_events GROUP BY kind;
+```
+
 ## 3. 切换与验收
 
 先确认旧任务没有正在抓取，再把旧 cron 移出调度目录。保留原来的 `cron.env` 供回滚。用 `discover` 试跑一次，检查日志和数据库，成功后再启用定时器。

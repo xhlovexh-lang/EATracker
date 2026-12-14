@@ -1,3 +1,4 @@
+import { ActivityLinks } from "../../components/activity-pages";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { catalogShare } from "../../lib/catalog";
@@ -153,6 +154,7 @@ export default async function StatsPage() {
         </p>
       </div>
 
+      <ActivityLinks />
       <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 mb-8">
         <h2 className="text-lg font-bold text-slate-100 mb-2">
           Methodology contrast

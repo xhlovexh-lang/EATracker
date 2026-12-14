@@ -73,4 +73,8 @@ it("sends authenticated batches through the handler and refreshes game and list 
   expect(revalidatePath).toHaveBeenCalledWith("/genre/[genre]/[status]", "page");
   expect(revalidatePath).toHaveBeenCalledWith("/lists/[list]", "page");
   expect(revalidatePath).toHaveBeenCalledWith("/longest-early-access-games");
+  expect(revalidatePath).toHaveBeenCalledWith("/this-week/[week]", "page");
+  for (const path of ["/this-week", "/just-went-stalled", "/revived-early-access-games"]) {
+    expect(revalidatePath).toHaveBeenCalledWith(path);
+  }
 });

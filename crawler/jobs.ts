@@ -1,5 +1,6 @@
 import { asc, eq, inArray, sql } from "drizzle-orm";
-import { getDb } from "../src/db";
+import { detectEvent } from "./events";
+import { getDb, type DbClient } from "../src/db";
 import {
   builds,
   crawlRuns,
@@ -8,6 +9,7 @@ import {
   gameStatus,
   newsItems,
   slugHistory,
+  statusEvents,
 } from "../src/db/schema";
 import {
   CRON_BATCH_SIZE,
@@ -104,10 +106,16 @@ export async function syncSingleApp(
   const pending = options?.pendingSlugs ?? new Set<string>();
   if (store.delisted) {
     if (existing) {
-      await db
-        .update(games)
-        .set({ delisted: true, storeCheckedAt: new Date() })
-        .where(eq(games.appid, appid));
+      await db.transaction(async (tx) => {
+        const [row] = await tx.select().from(games).where(eq(games.appid, appid)).for("update");
+        if (!row) return;
+        await tx.update(games).set({ delisted: true, storeCheckedAt: new Date() })
+          .where(eq(games.appid, appid));
+        if (!row.delisted) {
+          const last = await tx.query.gameStatus.findFirst({ where: eq(gameStatus.appid, appid) });
+          await tx.insert(statusEvents).values({ appid, kind: "delisted", fromStatus: last?.status });
+        }
+      });
       pending.add(existing.slug);
       if (!options?.pendingSlugs) await notifySite(pending);
     }
@@ -156,67 +164,48 @@ export async function syncSingleApp(
     slugConflict?.appid
   );
 
-  if (existing && existing.slug !== finalSlug) {
-    await db
-      .insert(slugHistory)
-      .values({ oldSlug: existing.slug, appid })
-      .onConflictDoNothing();
-  }
+  const news = await fetchSteamDeveloperNews(
+    appid,
+    eaStartDate ? new Date(eaStartDate) : null
+  );
 
-  await db
-    .insert(games)
-    .values({
-      appid,
-      name: store.name ?? `App ${appid}`,
-      slug: finalSlug,
-      type: store.type,
-      isFree: store.isFree,
-      priceCents: store.priceCents ?? null,
-      currency: store.currency ?? "USD",
-      developers: store.developers ?? [],
-      publishers: store.publishers ?? [],
-      genres: store.genres ?? [],
-      tags: options?.tags ?? [],
-      headerImage: store.headerImage,
-      shortDescription: store.shortDescription,
-      isEarlyAccess: store.isEarlyAccess ?? false,
-      eaStartDate,
-      leftEaAt,
-      releaseDateRaw: store.releaseDateRaw,
-      comingSoon: store.comingSoon ?? false,
-      ...reviewFields,
-      adult: store.adult ?? false,
-      delisted: false,
-      currentPlayers: players ?? existing?.currentPlayers ?? null,
-      currentPlayersCheckedAt: players != null ? new Date() : existing?.currentPlayersCheckedAt,
-      plannedEaEndDate: eaPlan?.plannedEaEndDate ?? existing?.plannedEaEndDate ?? null,
-      plannedEaDurationText:
-        eaPlan?.plannedEaDurationText ?? existing?.plannedEaDurationText ?? null,
-      planned10TimingText:
-        eaPlan?.planned10TimingText ?? existing?.planned10TimingText ?? null,
-      storeCheckedAt: new Date(),
-      newsCheckedAt: new Date(),
-      buildCheckedAt: buildInfo ? new Date() : existing?.buildCheckedAt,
-    })
-    .onConflictDoUpdate({
-      target: games.appid,
-      set: {
+  // Finish Steam requests before locking. Commit the store snapshot, score and
+  // transition together so a retry cannot lose a graduation or log it twice.
+  await db.transaction(async (tx) => {
+    const [before] = await tx.select().from(games).where(eq(games.appid, appid)).for("update");
+    if (existing && existing.slug !== finalSlug) {
+      await tx
+        .insert(slugHistory)
+        .values({ oldSlug: existing.slug, appid })
+        .onConflictDoNothing();
+    }
+
+    await tx
+      .insert(games)
+      .values({
+        appid,
         name: store.name ?? `App ${appid}`,
         slug: finalSlug,
+        type: store.type,
+        isFree: store.isFree,
         priceCents: store.priceCents ?? null,
+        currency: store.currency ?? "USD",
         developers: store.developers ?? [],
         publishers: store.publishers ?? [],
         genres: store.genres ?? [],
+        tags: options?.tags ?? [],
         headerImage: store.headerImage,
         shortDescription: store.shortDescription,
         isEarlyAccess: store.isEarlyAccess ?? false,
+        eaStartDate,
         leftEaAt,
+        releaseDateRaw: store.releaseDateRaw,
+        comingSoon: store.comingSoon ?? false,
         ...reviewFields,
         adult: store.adult ?? false,
         delisted: false,
         currentPlayers: players ?? existing?.currentPlayers ?? null,
-        currentPlayersCheckedAt:
-          players != null ? new Date() : existing?.currentPlayersCheckedAt,
+        currentPlayersCheckedAt: players != null ? new Date() : existing?.currentPlayersCheckedAt,
         plannedEaEndDate: eaPlan?.plannedEaEndDate ?? existing?.plannedEaEndDate ?? null,
         plannedEaDurationText:
           eaPlan?.plannedEaDurationText ?? existing?.plannedEaDurationText ?? null,
@@ -225,48 +214,73 @@ export async function syncSingleApp(
         storeCheckedAt: new Date(),
         newsCheckedAt: new Date(),
         buildCheckedAt: buildInfo ? new Date() : existing?.buildCheckedAt,
-      },
-    });
+      })
+      .onConflictDoUpdate({
+        target: games.appid,
+        set: {
+          name: store.name ?? `App ${appid}`,
+          slug: finalSlug,
+          priceCents: store.priceCents ?? null,
+          developers: store.developers ?? [],
+          publishers: store.publishers ?? [],
+          genres: store.genres ?? [],
+          headerImage: store.headerImage,
+          shortDescription: store.shortDescription,
+          isEarlyAccess: store.isEarlyAccess ?? false,
+          leftEaAt,
+          ...reviewFields,
+          adult: store.adult ?? false,
+          delisted: false,
+          currentPlayers: players ?? existing?.currentPlayers ?? null,
+          currentPlayersCheckedAt:
+            players != null ? new Date() : existing?.currentPlayersCheckedAt,
+          plannedEaEndDate: eaPlan?.plannedEaEndDate ?? existing?.plannedEaEndDate ?? null,
+          plannedEaDurationText:
+            eaPlan?.plannedEaDurationText ?? existing?.plannedEaDurationText ?? null,
+          planned10TimingText:
+            eaPlan?.planned10TimingText ?? existing?.planned10TimingText ?? null,
+          storeCheckedAt: new Date(),
+          newsCheckedAt: new Date(),
+          buildCheckedAt: buildInfo ? new Date() : existing?.buildCheckedAt,
+        },
+      });
+
+    if (buildInfo?.buildid && buildInfo.timeUpdated) {
+      await tx
+        .insert(builds)
+        .values({
+          appid,
+          buildid: buildInfo.buildid,
+          timeUpdated: buildInfo.timeUpdated,
+        })
+        .onConflictDoNothing();
+    }
+
+    for (const n of news) {
+      await tx
+        .insert(newsItems)
+        .values({
+          gid: n.gid,
+          appid: n.appid,
+          title: n.title,
+          url: n.url,
+          date: n.date,
+          feedname: n.feedname,
+          feedType: n.feedType,
+          tags: n.tags,
+          isPatch: n.isPatch,
+          isPatchHeuristic: n.isPatchHeuristic,
+          excerpt: n.excerpt,
+        })
+        .onConflictDoNothing();
+    }
+
+    await scoreAndRecord(tx, appid, Boolean(before?.isEarlyAccess && !store.isEarlyAccess));
+  });
 
   pending.add(finalSlug);
   if (existing) pending.add(existing.slug);
 
-  if (buildInfo?.buildid && buildInfo.timeUpdated) {
-    await db
-      .insert(builds)
-      .values({
-        appid,
-        buildid: buildInfo.buildid,
-        timeUpdated: buildInfo.timeUpdated,
-      })
-      .onConflictDoNothing();
-  }
-
-  const news = await fetchSteamDeveloperNews(
-    appid,
-    eaStartDate ? new Date(eaStartDate) : null
-  );
-
-  for (const n of news) {
-    await db
-      .insert(newsItems)
-      .values({
-        gid: n.gid,
-        appid: n.appid,
-        title: n.title,
-        url: n.url,
-        date: n.date,
-        feedname: n.feedname,
-        feedType: n.feedType,
-        tags: n.tags,
-        isPatch: n.isPatch,
-        isPatchHeuristic: n.isPatchHeuristic,
-        excerpt: n.excerpt,
-      })
-      .onConflictDoNothing();
-  }
-
-  await rescoreSingleGame(appid);
   if (!options?.pendingSlugs) await notifySite(pending);
   return true;
 }
@@ -275,7 +289,13 @@ async function rescoreSingleGame(appid: number) {
   const db = getDb();
   if (!db) return;
 
-  const game = await db.query.games.findFirst({ where: eq(games.appid, appid) });
+  return db.transaction((tx) => scoreAndRecord(tx, appid, false));
+}
+
+type Transaction = Parameters<Parameters<DbClient["transaction"]>[0]>[0];
+
+async function scoreAndRecord(db: Transaction, appid: number, leftEA: boolean) {
+  const [game] = await db.select().from(games).where(eq(games.appid, appid)).for("update");
   if (!game) return;
 
   const allNews = await db.query.newsItems.findMany({
@@ -333,49 +353,33 @@ async function rescoreSingleGame(appid: number) {
   });
 
   const statusChanged = !prevStatus || prevStatus.status !== evaluated.status;
-  await db
-    .insert(gameStatus)
-    .values({
-      appid,
-      status: evaluated.status,
-      activityScore: evaluated.activityScore,
-      lastPatchAt,
-      lastPatchHeuristicAt,
-      lastDevPostAt,
-      lastBuildAt,
-      lastActivityAt: evaluated.lastActivityAt,
-      lastShipAt: evaluated.lastShipAt,
-      posts12m,
-      patches12m,
-      post10Patches,
-      eaDurationDays: evaluated.eaDurationDays,
-      reasons: evaluated.reasons,
-      indexable: evaluated.indexable,
-      statusChangedAt: statusChanged ? now : prevStatus?.statusChangedAt ?? now,
-      computedAt: now,
-    })
-    .onConflictDoUpdate({
-      target: gameStatus.appid,
-      set: {
-        status: evaluated.status,
-        activityScore: evaluated.activityScore,
-        lastPatchAt,
-        lastPatchHeuristicAt,
-        lastDevPostAt,
-        lastBuildAt,
-        lastActivityAt: evaluated.lastActivityAt,
-        lastShipAt: evaluated.lastShipAt,
-        posts12m,
-        patches12m,
-        post10Patches,
-        eaDurationDays: evaluated.eaDurationDays,
-        reasons: evaluated.reasons,
-        indexable: evaluated.indexable,
-        statusChangedAt: statusChanged ? now : prevStatus?.statusChangedAt ?? now,
-        computedAt: now,
-      },
-    });
+  const snapshot = {
+    status: evaluated.status,
+    activityScore: evaluated.activityScore,
+    lastPatchAt,
+    lastPatchHeuristicAt,
+    lastDevPostAt,
+    lastBuildAt,
+    lastActivityAt: evaluated.lastActivityAt,
+    lastShipAt: evaluated.lastShipAt,
+    posts12m,
+    patches12m,
+    post10Patches,
+    eaDurationDays: evaluated.eaDurationDays,
+    reasons: evaluated.reasons,
+    indexable: evaluated.indexable,
+    statusChangedAt: statusChanged ? now : prevStatus?.statusChangedAt ?? now,
+    computedAt: now,
+  };
+  await db.insert(gameStatus).values({ appid, ...snapshot })
+    .onConflictDoUpdate({ target: gameStatus.appid, set: snapshot });
 
+  const event = detectEvent(prevStatus, evaluated, leftEA, now);
+  if (!game.delisted && event) {
+    await db.insert(statusEvents).values({
+      appid, ...event, fromStatus: prevStatus?.status, toStatus: evaluated.status,
+    });
+  }
   return game.slug;
 }
 

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { loadEvents } from "../../../lib/event-repository";
 import { loadCatalog } from "../../../lib/repository";
 import { isGenrePageIndexable } from "../../../lib/genre-stats";
 import { collectionPaths } from "../../../lib/collections";
@@ -6,6 +7,7 @@ import { SITE_URL } from "../../../lib/seo";
 
 export async function GET() {
   const catalog = await loadCatalog();
+  const events = await loadEvents();
   const lastmod = catalog.stats.lastGlobalSyncUtc.slice(0, 10);
 
   // Genre indexability uses the same catalog source (DB or JSON fallback)
@@ -18,9 +20,8 @@ export async function GET() {
     "/",
     "/abandoned-early-access-games",
     "/longest-early-access-games",
-    "/recently-updated-early-access-games",
+    ...events.paths,
     "/left-early-access",
-    "/recently-left-early-access",
     "/coming-to-1-0-soon",
     "/stats",
     "/methodology",
