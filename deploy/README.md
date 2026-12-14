@@ -1,0 +1,101 @@
+# 在 VPS 上运行 EATracker 爬虫
+
+在仓库根目录用 root 和 Bash 操作。需要 Docker、systemd、flock 和 curl 8.3+（告警）。网站与爬虫共用 Dockerfile 的依赖层。合入 main 后，GitHub Actions 分别发布 `eatracker` 和 `eatracker-crawler` 到 GHCR，支持 `latest`、`sha-短提交号`、`sha-完整提交号` 和版本标签。PR 只构建和测试，不发布。
+
+## 1. 检查现状，准备镜像
+
+2026-12-14 核对过，生产机的旧任务放在 `/etc/cron.d/eatracker`，每天分别调用 6 种任务和 `seed-migrate`。只查 `crontab -l` 会漏掉它。先检查本机调度，暂时保留旧文件。
+
+```bash
+crontab -l
+ls -l /etc/cron.d/
+systemctl list-timers --all 'eatracker*'
+docker inspect -f '{{range $name, $_ := .NetworkSettings.Networks}}{{println $name}}{{end}}' eatracker-db
+docker pull ghcr.io/xhlovexh-lang/eatracker-crawler:latest
+install -d -m 700 /etc/eatracker
+install -d -m 755 /usr/local/lib/eatracker
+install -m 755 deploy/crawler.sh /usr/local/lib/eatracker/
+install -m 644 deploy/systemd/* /etc/systemd/system/
+systemctl daemon-reload
+systemd-analyze verify /etc/systemd/system/eatracker-crawler*
+```
+
+私有镜像先用具备包读取权限的账号登录 GHCR。默认网络是生产机的 `eatracker-db_default`，爬虫通过这个网络访问 Postgres，仍需能向外访问 Steam。无需发布数据库端口。若需更换网络或固定版本，在 `/etc/eatracker/runtime.env` 中设置 `CRAWLER_NETWORK` 和 `CRAWLER_IMAGE`。镜像名必须包含标签，并提前 `docker pull` 同一版本。运行任务时使用本地镜像，更新版本前先拉取。
+
+## 2. 配置环境
+
+创建权限为 600 的 `/etc/eatracker/crawler.env`。使用 Docker env-file 语法，每行一个键值对，值不加引号。可从网站的运行环境复制对应变量，避免把密钥写进命令历史。
+
+```dotenv
+DATABASE_URL=postgresql://eatracker:CHANGE_ME@eatracker-db:5432/eatracker?sslmode=disable
+NEXT_PUBLIC_SITE_URL=https://eatrackers.com
+REVALIDATE_SECRET=CHANGE_ME
+STEAM_WEB_API_KEY=
+CRAWL_BATCH_SIZE=50
+DISCOVER_PAGES_PER_RUN=5
+```
+
+- 替换数据库用户名、密码和库名，密码中的 URL 特殊字符需编码。站点地址不要带末尾斜杠。刷新页面时使用与网站一致的 `REVALIDATE_SECRET`。目前的 Steam 接口允许留空 API key。
+- 批次和页数默认分别为 8、2。建议先用 50、5，观察耗时及限流后在 40–60、5–10 之间调整。每页 100 条，到 10,000 回绕。批次限制的是候选处理数，Steam 标签中还会包含已转正的游戏。实际新增数查 `games.first_seen_at`。
+- 网站保留默认小批次。手动调用 `/api/cron/*` 需配置 `CRON_SECRET` 并发送 Bearer 密钥或 `x-cron-secret`。定时器直接运行 CLI。GitHub Actions 的手动爬虫仅供应急，不要为它开放数据库公网访问。手动 HTTP 和 Actions 不共享 VPS 文件锁。
+- 如需告警，另建权限为 600 的 `/etc/eatracker/alert.env`，写入 `ALERT_WEBHOOK_URL=https://...`。接收端需支持 JSON 的 `text` 字段。任务异常退出或失败比例超过 10% 时，systemd 触发通知。没有此文件时只记日志。Webhook 地址不传入爬虫容器。
+
+现有生产库已初始化。仅在新库初始化或需要补录种子数据时单独运行以下命令，网络、镜像按实际配置替换。旧 HTTP 入口的自动迁移和补录不会随 CLI 定时执行。
+
+```bash
+docker run --rm --env-file /etc/eatracker/crawler.env --network eatracker-db_default \
+  ghcr.io/xhlovexh-lang/eatracker-crawler:latest seed-migrate
+```
+
+## 3. 切换与验收
+
+先确认旧任务没有正在抓取，再把旧 cron 移出调度目录。保留原来的 `cron.env` 供回滚。用 `discover` 试跑一次，检查日志和数据库，成功后再启用定时器。
+
+```bash
+mv -n /etc/cron.d/eatracker /etc/eatracker/cron.disabled
+test ! -e /etc/cron.d/eatracker && systemctl start eatracker-crawler@discover.service
+journalctl -u eatracker-crawler@discover -n 50 --no-pager
+```
+
+```bash
+systemctl enable --now eatracker-crawler@{discover,refresh-hot,refresh-news,refresh-store,refresh-players,rescore}.timer
+systemctl list-timers --all 'eatracker-crawler@*'
+journalctl -u 'eatracker-crawler@*.service' -u 'eatracker-crawler-alert@*.service' --since today
+```
+
+所有时间均为北京时间。错过的任务开机后会补跑一次。相同任务不会重叠，不同任务共享一把锁顺序运行，避免多个容器分别限速导致 Steam 请求叠加。若 Steam 返回 429，等待中的任务可能延后。
+
+| 任务 | 计划时间 | 默认 VPS 批次上限 |
+| --- | --- | ---: |
+| discover | 00:05 起每 2 小时 | 50 |
+| refresh-hot | 每小时 20 分 | 50 |
+| refresh-news | 00:35 起每 3 小时 | 50 |
+| refresh-store | 01:05 起每 6 小时 | 50 |
+| refresh-players | 03:50 起每 6 小时 | 150 |
+| rescore | 每天 04:40 | 200 |
+
+连续观察 7 天，按北京时间检查六个任务每天的完成次数、失败数和实际新增数。异常中断要结合日志与 `notes` 排查。
+
+```sql
+SELECT (started_at AT TIME ZONE 'Asia/Shanghai')::date AS day, job,
+       count(*) AS runs, count(finished_at) AS finished, sum(ok) AS ok,
+       sum(failed) AS failed, count(*) FILTER (WHERE notes LIKE '%error=%') AS errors
+FROM crawl_runs WHERE started_at >= now() - interval '7 days'
+GROUP BY 1, 2 ORDER BY 1 DESC, 2;
+
+SELECT (first_seen_at AT TIME ZONE 'Asia/Shanghai')::date AS day, count(*) AS added
+FROM games WHERE first_seen_at >= now() - interval '7 days'
+GROUP BY 1 ORDER BY 1 DESC;
+```
+
+## 回滚
+
+只需退回旧版镜像时，在 `runtime.env` 指定已拉取的旧标签，下次任务会读取。要恢复原有 cron，先停用全部定时器，确认没有正在执行的服务和容器，再移回备份。
+
+```bash
+systemctl disable --now eatracker-crawler@{discover,refresh-hot,refresh-news,refresh-store,refresh-players,rescore}.timer
+systemctl list-units 'eatracker-crawler@*.service'
+docker ps --filter name=eatracker-crawler-
+# 等待上面列出的任务结束后执行
+mv -n /etc/eatracker/cron.disabled /etc/cron.d/eatracker
+```

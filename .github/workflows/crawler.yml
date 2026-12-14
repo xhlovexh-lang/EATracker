@@ -1,7 +1,7 @@
 name: Steam Early Access Crawler
 
 on:
-  # Schedule disabled — crawler runs on Vercel Cron (Hobby: once/day per job).
+  # Production runs on VPS systemd timers (deploy/). Emergency manual runs only.
   # GitHub Actions secrets are not configured; keep manual workflow_dispatch only.
   workflow_dispatch:
     inputs:
@@ -34,14 +34,15 @@ jobs:
 
       - name: Run Manual Crawler Job
         env:
+          JOB_TYPE: ${{ inputs.job_type }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           STEAM_WEB_API_KEY: ${{ secrets.STEAM_WEB_API_KEY }}
           NEXT_PUBLIC_SITE_URL: ${{ secrets.NEXT_PUBLIC_SITE_URL }}
           REVALIDATE_SECRET: ${{ secrets.REVALIDATE_SECRET }}
         run: |
           if [ -z "$DATABASE_URL" ]; then
-            echo "DATABASE_URL secret is not configured. Prefer Vercel Cron (/api/cron/*)."
+            echo "DATABASE_URL secret is not configured. Run the service on the VPS (deploy/README.md)."
             echo "Exiting without failure so the workflow stays usable as a stub."
             exit 0
           fi
-          pnpm tsx crawler/index.ts "${{ github.event.inputs.job_type }}"
+          pnpm tsx crawler/index.ts "$JOB_TYPE"

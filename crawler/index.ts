@@ -1,5 +1,9 @@
 import { runCrawlJob, syncSingleApp, type CrawlJobName } from "./jobs";
 
+export function exceedsFailureThreshold(ok: number, failed: number): boolean {
+  return failed > (ok + failed) * 0.1;
+}
+
 async function main() {
   const [, , command, arg] = process.argv;
 
@@ -35,16 +39,19 @@ async function main() {
       process.exit(1);
     }
     const seeded = await seedFromImportedJson();
+    if (seeded.error) throw new Error(seeded.error);
     console.log("[Crawler] seed-migrate:", seeded);
     return;
   }
 
+  if (!process.env.DATABASE_URL) {
+    throw new Error("DATABASE_URL is required for crawler jobs");
+  }
   const result = await runCrawlJob(job);
   console.log("[Crawler] result:", result);
-  const total = result.ok + result.failed;
-  if (total > 10 && result.failed / total > 0.1) {
+  if (exceedsFailureThreshold(result.ok, result.failed)) {
     console.error(
-      `[Crawler Alert] Failure rate exceeded 10% (${result.failed}/${total})`
+      `[Crawler Alert] Failure rate exceeded 10% (${result.failed}/${result.ok + result.failed})`
     );
     process.exit(1);
   }

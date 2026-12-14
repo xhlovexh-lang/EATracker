@@ -1,4 +1,9 @@
 import {
+  DISCOVER_PAGE_SIZE,
+  DISCOVER_PAGES_PER_RUN,
+  DISCOVER_SEARCH_LIMIT,
+} from "../src/config/discovery";
+import {
   SteamAppDetailsEnvelopeSchema,
   SteamNewsResponseSchema,
   SteamAppReviewsSchema,
@@ -189,7 +194,7 @@ export async function fetchSteamCmdBuildInfo(appid: number) {
 }
 
 export async function discoverEarlyAccessCandidateAppIds(
-  maxPages = 5,
+  maxPages = DISCOVER_PAGES_PER_RUN,
   startOffset = 0
 ): Promise<number[]> {
   const appIds = new Set<number>();
@@ -197,13 +202,17 @@ export async function discoverEarlyAccessCandidateAppIds(
   // Steam Store Search with tags=493 (Early Access) & category1=998 (Games only).
   // Note: results include graduated titles — genre 70 must be confirmed via appdetails.
   for (let page = 0; page < maxPages; page++) {
-    const start = startOffset + page * 100;
-    const url = `https://store.steampowered.com/search/results/?query&start=${start}&count=100&infinite=1&tags=493&category1=998&cc=us&l=english`;
+    const start = startOffset + page * DISCOVER_PAGE_SIZE;
+    if (start >= DISCOVER_SEARCH_LIMIT) break;
+    const url = `https://store.steampowered.com/search/results/?query&start=${start}&count=${DISCOVER_PAGE_SIZE}&infinite=1&tags=493&category1=998&cc=us&l=english`;
     const raw = await rateLimitedGetJson<{ results_html?: string; total_count?: number }>(
       "store.steampowered.com",
       url
     );
-    if (!raw?.results_html) break;
+    if (typeof raw?.results_html !== "string") {
+      throw new Error(`Steam search failed at offset ${start}`);
+    }
+    if (!raw.results_html) break;
 
     const regex = /data-ds-appid="(\d+)"/g;
     let match: RegExpExecArray | null;
@@ -212,7 +221,7 @@ export async function discoverEarlyAccessCandidateAppIds(
       if (Number.isFinite(id)) appIds.add(id);
     }
 
-    if (raw.total_count != null && start + 100 >= raw.total_count) break;
+    if (raw.total_count != null && start + DISCOVER_PAGE_SIZE >= raw.total_count) break;
   }
 
   return Array.from(appIds);

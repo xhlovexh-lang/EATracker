@@ -1,0 +1,9 @@
+[Unit]
+Description=Schedule EATracker discover
+
+[Timer]
+OnCalendar=*-*-* 00/2:05:00 Asia/Shanghai
+Persistent=true
+
+[Install]
+WantedBy=timers.target

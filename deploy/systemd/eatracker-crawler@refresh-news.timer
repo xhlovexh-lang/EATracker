@@ -1,0 +1,9 @@
+[Unit]
+Description=Schedule EATracker refresh-news
+
+[Timer]
+OnCalendar=*-*-* 00/3:35:00 Asia/Shanghai
+Persistent=true
+
+[Install]
+WantedBy=timers.target

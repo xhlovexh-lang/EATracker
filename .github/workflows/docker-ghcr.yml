@@ -1,6 +1,16 @@
-name: Build and push Docker image
+name: Build and push Docker images
 
 on:
+  pull_request:
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - .github/workflows/docker-ghcr.yml
+      - crawler/**
+      - src/config/discovery.ts
+      - deploy/**
+      - package.json
+      - pnpm-lock.yaml
   push:
     branches: [main]
     tags: ["v*"]
@@ -13,6 +23,14 @@ permissions:
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: runner
+            image: eatracker
+          - target: crawler
+            image: eatracker-crawler
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -21,6 +39,7 @@ jobs:
         uses: docker/setup-buildx-action@v3
 
       - name: Log in to GitHub Container Registry
+        if: github.event_name != 'pull_request'
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -31,7 +50,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/xhlovexh-lang/eatracker
+          images: ghcr.io/xhlovexh-lang/${{ matrix.image }}
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=sha,format=short
@@ -42,10 +61,24 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          push: true
+          target: ${{ matrix.target }}
+          push: ${{ github.event_name != 'pull_request' }}
+          load: ${{ github.event_name == 'pull_request' && matrix.target == 'crawler' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
             NEXT_PUBLIC_GA_MEASUREMENT_ID=${{ secrets.NEXT_PUBLIC_GA_MEASUREMENT_ID }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=${{ matrix.target }}
+          cache-to: type=gha,scope=${{ matrix.target }},mode=max
+
+      - name: Smoke test crawler with disposable Postgres
+        if: github.event_name == 'pull_request' && matrix.target == 'crawler'
+        run: |
+          docker network create --internal smoke
+          docker run -d --name db --network smoke -e POSTGRES_HOST_AUTH_METHOD=trust postgres:16-alpine
+          timeout 60 bash -c 'until docker exec db pg_isready -h 127.0.0.1 -U postgres; do sleep 1; done'
+          for job in seed-migrate rescore; do
+            docker run --rm --network smoke -e DATABASE_URL=postgresql://postgres@db/postgres \
+              "ghcr.io/xhlovexh-lang/eatracker-crawler:${{ steps.meta.outputs.version }}" "$job"
+          done
+          docker exec db psql -U postgres -Atc "select count(*) from crawl_runs where job='rescore' and finished_at is not null and ok > 0 and failed = 0" | grep -qx 1

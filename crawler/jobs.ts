@@ -1,4 +1,4 @@
-import { asc, eq, sql } from "drizzle-orm";
+import { asc, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "../src/db";
 import {
   builds,
@@ -12,6 +12,9 @@ import {
 import {
   CRON_BATCH_SIZE,
   DISCOVERY_TARGET_GAMES,
+  DISCOVER_PAGE_SIZE,
+  DISCOVER_PAGES_PER_RUN,
+  DISCOVER_SEARCH_LIMIT,
 } from "../src/config/discovery";
 import { evaluateGameStatus, maxDate } from "../src/lib/status-engine";
 import { createUniqueGameSlug } from "../src/lib/slug";
@@ -51,6 +54,26 @@ async function setCrawlCursor(job: string, cursor: string | null) {
       target: crawlState.job,
       set: { cursor, updatedAt: new Date() },
     });
+}
+
+export function nextDiscoveryOffset(offset: number, pages: number): number {
+  const next = offset + pages * DISCOVER_PAGE_SIZE;
+  return next >= DISCOVER_SEARCH_LIMIT ? 0 : next;
+}
+
+export function discoveryBatch(
+  candidates: number[],
+  tracked: { appid: number }[],
+  batchSize: number
+): number[] {
+  const known = new Set(tracked.map(({ appid }) => appid));
+  const unseen = candidates.filter((id) => !known.has(id));
+  if (unseen.length <= batchSize) return unseen;
+
+  // A Steam tag can outlive EA. Rotate the sample so repeated non-EA
+  // results at the front of a page cannot starve later candidates.
+  const start = Math.floor(Math.random() * unseen.length);
+  return Array.from({ length: batchSize }, (_, i) => unseen[(start + i) % unseen.length]);
 }
 
 export async function syncSingleApp(
@@ -400,17 +423,14 @@ export async function runCrawlJob(
       } else {
         const cursorRaw = await getCrawlCursor("discover");
         const offset = Number.parseInt(cursorRaw ?? "0", 10) || 0;
-        // 2 search pages (~200 candidates) per daily cron — stay inside Steam limits
-        const candidates = await discoverEarlyAccessCandidateAppIds(2, offset);
-        notes = `offset=${offset} candidates=${candidates.length} trackedEa=${trackedEa}`;
+        const candidates = await discoverEarlyAccessCandidateAppIds(DISCOVER_PAGES_PER_RUN, offset);
+        const tracked = candidates.length
+          ? await db.select({ appid: games.appid }).from(games).where(inArray(games.appid, candidates))
+          : [];
+        const batch = discoveryBatch(candidates, tracked, batchSize);
+        notes = `offset=${offset} candidates=${candidates.length} known=${tracked.length} trackedEa=${trackedEa}`;
 
-        let processed = 0;
-        for (const id of candidates) {
-          if (processed >= batchSize) break;
-          const existing = await db.query.games.findFirst({
-            where: eq(games.appid, id),
-          });
-          if (existing) continue;
+        for (const id of batch) {
           try {
             const success = await syncSingleApp(id, {
               includePlayers: true,
@@ -418,17 +438,14 @@ export async function runCrawlJob(
             });
             if (success) ok++;
             else failed++;
-            processed++;
           } catch {
             failed++;
-            processed++;
           }
         }
 
-        const nextOffset = offset + 200;
-        // Wrap search pagination after ~80 pages (8k results) to rescan
-        await setCrawlCursor("discover", String(nextOffset >= 10_000 ? 0 : nextOffset));
-        notes += `; syncedNewish=${ok}`;
+        const nextOffset = nextDiscoveryOffset(offset, DISCOVER_PAGES_PER_RUN);
+        await setCrawlCursor("discover", String(nextOffset));
+        notes += `; processed=${ok + failed} nextOffset=${nextOffset}`;
       }
     } else if (job === "rescore") {
       const cursorRaw = await getCrawlCursor("rescore");
