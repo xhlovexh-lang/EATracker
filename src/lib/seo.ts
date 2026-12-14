@@ -16,11 +16,17 @@ import {
 export const SITE_URL = CANONICAL_ORIGIN;
 export const SITE_NAME = process.env.NEXT_PUBLIC_SITE_NAME || "EA Tracker";
 
+export function feedTypes(game?: Pick<GameRecord, "slug" | "name">) {
+  const feeds = [{ url: `${SITE_URL}/feed.xml`, title: "EA Tracker activity" }];
+  if (game) feeds.unshift({ url: `${SITE_URL}/game/${game.slug}/feed.xml`, title: `${game.name} news and activity` });
+  return { "application/rss+xml": feeds };
+}
+
 /** Keep link previews on the same URL as the page search engines index. */
 export function pageUrls(path: `/${string}`) {
   const url = SITE_URL + path;
   return {
-    alternates: { canonical: url },
+    alternates: { canonical: url, types: feedTypes() },
     openGraph: { url, siteName: SITE_NAME, type: "website" as const },
   };
 }

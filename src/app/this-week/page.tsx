@@ -1,3 +1,4 @@
+import { NewsletterForm } from "../../components/newsletter-form";
 import { WeeklyActivity, weekMetadata } from "../../components/activity-pages";
 
 export const dynamic = "force-dynamic";
@@ -7,5 +8,10 @@ export function generateMetadata() {
 }
 
 export default function Page() {
-  return <WeeklyActivity />;
+  return (
+    <>
+      <WeeklyActivity />
+      <div className="mx-auto max-w-5xl px-4"><NewsletterForm /></div>
+    </>
+  );
 }

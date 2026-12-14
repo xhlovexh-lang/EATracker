@@ -126,6 +126,31 @@ FROM games WHERE first_seen_at >= now() - interval '7 days'
 GROUP BY 1 ORDER BY 1 DESC;
 ```
 
+## 4. RSS 和邮件周报
+
+切换前用新镜像执行上面的 `ensureSchema`，或执行 `pnpm db:migrate`。仅开启 RSS 无需配置 Resend。检查 `/feed.xml` 和 `/game/valheim/feed.xml` 的 RSS 内容以及三个订阅表单。
+
+邮件投递使用 Resend。将以下两个服务端变量分别放到网站的 `/opt/eatracker/.env` 和周报任务的 `/etc/eatracker/newsletter.env`，两个文件均设为 600。发件地址使用在 Resend 通过验证的域名。修改后重建网站容器使运行环境生效。不要将密钥放进浏览器、镜像或仓库。
+
+```dotenv
+RESEND_API_KEY=
+NEWSLETTER_FROM=
+```
+
+单独部署周报单元时执行以下命令。预览复用网站的事件数据，按 UTC 上一个完整 ISO 周分组，不发送邮件。运行镜像与数据库网络由现有的 `runtime.env` 指定。
+
+```bash
+install -m 644 deploy/systemd/eatracker-weekly.{service,timer} /etc/systemd/system/
+systemctl daemon-reload
+. /etc/eatracker/runtime.env
+docker run --rm --network "$CRAWLER_NETWORK" --env-file /etc/eatracker/crawler.env \
+  --entrypoint node "$CRAWLER_IMAGE" --import tsx crawler/weekly.ts
+```
+
+确认发件配置及订阅、退订流程后启用 `systemctl enable --now eatracker-weekly.timer`。任务每周一北京时间 09:00 运行，错过后开机补跑。周报只发给已确认地址，每类最多列出 10 条并链接当周归档。整周没有公开变化时跳过发送。未确认链接 24 小时过期，周任务会清理过期请求。
+
+检查 `journalctl -u eatracker-weekly.service`。部分投递失败时任务以非零状态退出，在同一周内执行 `systemctl start eatracker-weekly.service` 会再次投递未成功的地址。已发送周次保存在订阅记录，重试使用同一 Resend 幂等键。详情见 [Resend 文档](https://resend.com/docs/dashboard/emails/idempotency-keys)。退订链接包含私密令牌，日志中应避免记录查询参数。回滚到不含周报的镜像前停用 `systemctl disable --now eatracker-weekly.timer`。
+
 ## 回滚
 
 只需退回旧版镜像时，在 `runtime.env` 指定已拉取的旧标签，下次任务会读取。要恢复原有 cron，先停用全部定时器，确认没有正在执行的服务和容器，再移回备份。

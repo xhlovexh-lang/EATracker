@@ -1,0 +1,12 @@
+[Unit]
+Description=Send the completed UTC week's Early Access recap
+Requires=docker.service
+Wants=network-online.target
+After=docker.service network-online.target
+OnFailure=eatracker-crawler-alert@weekly.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/eatracker/runtime.env
+ExecStart=/usr/bin/docker run --rm --init --pull=never --name eatracker-weekly --network ${CRAWLER_NETWORK} --env-file /etc/eatracker/crawler.env --env-file /etc/eatracker/newsletter.env --entrypoint node ${CRAWLER_IMAGE} --import tsx crawler/weekly.ts --send
+TimeoutStartSec=infinity

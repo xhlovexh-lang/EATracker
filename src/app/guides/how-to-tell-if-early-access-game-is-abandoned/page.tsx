@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { SITE_NAME, SITE_URL } from "../../../lib/seo";
+import { feedTypes, SITE_NAME, SITE_URL } from "../../../lib/seo";
 import { GameSearchAutocomplete } from "../../../components/game-search";
 
 export const revalidate = 86400;
@@ -44,6 +44,7 @@ export function generateMetadata(): Metadata {
     title: { absolute: PAGE_TITLE },
     description: PAGE_DESCRIPTION,
     alternates: {
+      types: feedTypes(),
       canonical: `${SITE_URL}${PAGE_PATH}`,
     },
     openGraph: {

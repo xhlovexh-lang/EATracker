@@ -3,9 +3,10 @@ import "./globals.css";
 import { GoogleAnalytics } from "../components/google-analytics";
 import { SiteHeader } from "../components/site-header";
 import { SiteFooter } from "../components/site-footer";
-import { SITE_NAME, SITE_URL } from "../lib/seo";
+import { feedTypes, SITE_NAME, SITE_URL } from "../lib/seo";
 
 export const metadata: Metadata = {
+  alternates: { types: feedTypes() },
   metadataBase: new URL(SITE_URL),
   title: {
     default: `Is That Early Access Game Abandoned? | ${SITE_NAME}`,

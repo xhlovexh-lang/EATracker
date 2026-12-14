@@ -1,3 +1,4 @@
+import { NewsletterForm } from "../components/newsletter-form";
 import { ActivityLinks } from "../components/activity-pages";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -17,7 +18,7 @@ import { rankings } from "../lib/collections";
 import { loadCatalog } from "../lib/repository";
 import { GameSearchAutocomplete } from "../components/game-search";
 import { GameCard } from "../components/game-card";
-import { SITE_URL } from "../lib/seo";
+import { feedTypes, SITE_URL } from "../lib/seo";
 
 export const revalidate = 86400; // ISR 1 day per Spec Section 7
 
@@ -30,7 +31,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const description = catalogDescription(gameCount.toLocaleString("en-US"));
   return {
     description,
-    alternates: { canonical: SITE_URL },
+    alternates: { canonical: SITE_URL, types: feedTypes() },
     openGraph: { url: SITE_URL, description },
   };
 }
@@ -164,6 +165,7 @@ export default async function HomePage() {
       {/* Main Directory & List Entry Cards */}
       <div className="mx-auto max-w-6xl px-4 py-12 space-y-14">
         <ActivityLinks />
+        <NewsletterForm />
         <section>
           <div className="flex items-center justify-between mb-5">
             <div>
