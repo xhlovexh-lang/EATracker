@@ -2,7 +2,7 @@ import { asc, desc, eq, sql } from "drizzle-orm";
 import { getDb } from "../db";
 import { builds, games, gameStatus, newsItems, slugHistory } from "../db/schema";
 import type { StatusReason } from "../db/schema";
-import { evaluateGameStatus } from "./status-engine";
+import { evaluateGameStatus, isGameIndexable } from "./status-engine";
 import type {
   GameAnnouncement,
   GameRecord,
@@ -60,14 +60,22 @@ function generate36MonthTimeline(
   return bins;
 }
 
+// Count the full history, independently of the 12 announcements shown on a page.
+const evidenceCounts = {
+  totalPosts: sql<number>`(select count(*)::int from ${newsItems} where ${newsItems.appid} = ${games.appid})`,
+  totalBuilds: sql<number>`(select count(*)::int from ${builds} where ${builds.appid} = ${games.appid})`,
+};
+
 function mapDbRowToGameRecord(params: {
+  totalPosts: number;
+  totalBuilds: number;
   game: typeof games.$inferSelect;
   status: typeof gameStatus.$inferSelect | null;
   announcements: GameAnnouncement[];
 }): GameRecord {
   const { game, status, announcements } = params;
   const totalReviews = game.totalReviews ?? 0;
-  const evaluated = evaluateGameStatus({
+  const signals = {
     isEarlyAccessNow: game.isEarlyAccess,
     wasTrackedInEarlyAccess: true,
     eaStartDate: dateOnly(game.eaStartDate),
@@ -79,11 +87,14 @@ function mapDbRowToGameRecord(params: {
     patches12m: status?.patches12m ?? 0,
     post10Patches: status?.post10Patches ?? 0,
     totalReviews,
-    totalPosts: Math.max(announcements.length, status?.posts12m ?? 0, 0),
+    currentPlayers: game.currentPlayers,
+    totalPosts: params.totalPosts,
+    totalBuilds: params.totalBuilds,
     adult: game.adult ?? false,
     delisted: game.delisted ?? false,
     externalUpdatesUrl: game.externalUpdatesUrl,
-  });
+  };
+  const evaluated = evaluateGameStatus(signals);
 
   return {
     appid: game.appid,
@@ -127,7 +138,7 @@ function mapDbRowToGameRecord(params: {
     post10Patches: status?.post10Patches ?? 0,
     eaDurationDays: status?.eaDurationDays ?? evaluated.eaDurationDays,
     reasons: (status?.reasons as StatusReason[] | undefined) ?? evaluated.reasons,
-    indexable: status?.indexable ?? evaluated.indexable,
+    indexable: isGameIndexable(status?.status ?? evaluated.status, signals),
     verdictSummary: evaluated.verdictSummary,
     statusChangedAt: iso(status?.statusChangedAt) ?? new Date().toISOString(),
     announcements,
@@ -142,6 +153,7 @@ async function loadGamesFromDb(): Promise<GameRecord[] | null> {
   try {
     const rows = await db
       .select({
+        ...evidenceCounts,
         game: games,
         status: gameStatus,
       })
@@ -173,11 +185,10 @@ async function loadGamesFromDb(): Promise<GameRecord[] | null> {
       newsByApp.set(item.appid, list);
     }
 
-    return rows.map(({ game, status }) =>
+    return rows.map((row) =>
       mapDbRowToGameRecord({
-        game,
-        status,
-        announcements: newsByApp.get(game.appid) ?? [],
+        ...row,
+        announcements: newsByApp.get(row.game.appid) ?? [],
       })
     );
   } catch (err) {
@@ -279,18 +290,12 @@ async function findGameByAppIdInCatalog(
   const db = getDb();
   if (!db) return null;
   try {
-    const row = await db.query.games.findFirst({
-      where: eq(games.appid, appid),
-    });
-    if (!row) return null;
-    const status = await db.query.gameStatus.findFirst({
-      where: eq(gameStatus.appid, appid),
-    });
-    return mapDbRowToGameRecord({
-      game: row,
-      status: status ?? null,
-      announcements: [],
-    });
+    const [row] = await db
+      .select({ game: games, status: gameStatus, ...evidenceCounts })
+      .from(games)
+      .leftJoin(gameStatus, eq(games.appid, gameStatus.appid))
+      .where(eq(games.appid, appid));
+    return row ? mapDbRowToGameRecord({ ...row, announcements: [] }) : null;
   } catch {
     return null;
   }
@@ -357,9 +362,10 @@ export async function listIndexableGamesForSitemap(): Promise<GameRecord[]> {
 }
 
 export async function getTopGamesForStaticParams(limit: number): Promise<GameRecord[]> {
-  // Prefer JSON at build time for stable, fast params; enrich order by reviews.
+  // A fallback snapshot may lack current player counts. Let excluded games render on demand.
   const catalog = await loadCatalog();
-  return [...catalog.games]
+  return catalog.games
+    .filter((g) => g.indexable)
     .sort((a, b) => b.totalReviews - a.totalReviews || b.activityScore - a.activityScore)
     .slice(0, limit);
 }

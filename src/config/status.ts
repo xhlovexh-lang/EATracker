@@ -19,8 +19,7 @@ export interface StatusThresholds {
   postOnlyMaxShipDays: number;
   /** Recency decay window in days for activityScore (0-100) */
   scoreDecayDays: number;
-  /** Minimum reviews or announcements required for indexable SEO page */
-  minIndexableReviews: number;
+  /** Minimum number of public announcements and builds combined. */
   minIndexablePosts: number;
 }
 
@@ -31,7 +30,6 @@ export const STATUS_CONFIG: StatusThresholds = {
   stalledActivityDays: 365,
   postOnlyMaxShipDays: 365,
   scoreDecayDays: 540,
-  minIndexableReviews: 10,
   minIndexablePosts: 3,
 };
 

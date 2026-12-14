@@ -1,7 +1,7 @@
 import { Pool } from "pg";
 import { getDb } from "./index";
 import { games, gameStatus, newsItems } from "./schema";
-import type { GameRecord } from "../lib/catalog";
+import { withFreshVerdict, type GameRecord } from "../lib/catalog";
 import importedGames from "../../data/imported-games.json";
 
 function toDateOnly(value: string | null | undefined): string | null {
@@ -83,7 +83,7 @@ async function insertGameIfMissing(
       post10Patches: game.post10Patches,
       eaDurationDays: game.eaDurationDays,
       reasons: game.reasons ?? [],
-      indexable: game.indexable,
+      indexable: withFreshVerdict(game).indexable,
       statusChangedAt: toTimestamp(game.statusChangedAt) ?? new Date(),
       computedAt: new Date(),
     })

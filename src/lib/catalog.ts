@@ -4,7 +4,7 @@ import {
   MIN_GAMES_FOR_GENRE_PAGE,
 } from "../config/discovery";
 import type { StatusReason } from "../db/schema";
-import { evaluateGameStatus } from "./status-engine";
+import { evaluateGameStatus, isGameIndexable } from "./status-engine";
 import { GENRE_PAGE_INTROS } from "./genre-intros";
 import importedGames from "../../data/imported-games.json";
 
@@ -112,7 +112,7 @@ export interface GlobalCatalogStats {
 
 /** Refresh verdict copy from the live status engine so wording stays consistent with dates. */
 export function withFreshVerdict(game: GameRecord): GameRecord {
-  const evalResult = evaluateGameStatus({
+  const signals = {
     isEarlyAccessNow: game.isEarlyAccess,
     wasTrackedInEarlyAccess: true,
     eaStartDate: game.eaStartDate,
@@ -124,14 +124,17 @@ export function withFreshVerdict(game: GameRecord): GameRecord {
     patches12m: game.patches12m,
     post10Patches: game.post10Patches,
     totalReviews: game.totalReviews,
-    totalPosts: Math.max(game.announcements.length, game.posts12m, 4),
+    currentPlayers: game.currentPlayers,
+    totalPosts: game.announcements.length,
     adult: game.adult,
     delisted: game.delisted,
     externalUpdatesUrl: game.externalUpdatesUrl,
     now: new Date("2026-10-19T12:00:00Z"),
-  });
+  };
+  const evalResult = evaluateGameStatus(signals);
   return {
     ...game,
+    indexable: isGameIndexable(game.status, signals),
     currentPlayers: game.currentPlayers ?? null,
     plannedEaEndDate: game.plannedEaEndDate ?? null,
     plannedEaDurationText: game.plannedEaDurationText ?? null,
