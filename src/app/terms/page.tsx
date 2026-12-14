@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import { SITE_URL } from "../../lib/seo";
+import { pageUrls } from "../../lib/seo";
 
 export const metadata: Metadata = {
   title: "Terms of Use & Disclaimers",
   description: "Terms of Use and Valve/Steam non-affiliation disclaimers for EA Tracker.",
-  alternates: { canonical: `${SITE_URL}/terms` },
+  ...pageUrls("/terms"),
 };
 
 export default function TermsPage() {

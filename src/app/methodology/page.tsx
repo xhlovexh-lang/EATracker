@@ -1,15 +1,13 @@
 import type { Metadata } from "next";
 import { STATUS_CONFIG, STATUS_META, type GameStatusType } from "../../config/status";
-import { SITE_URL } from "../../lib/seo";
+import { pageUrls } from "../../lib/seo";
 import { StatusBadge } from "../../components/status-badge";
 
 export const metadata: Metadata = {
   title: "Methodology: How We Calculate Early Access Abandonment & Activity Scores",
   description:
     "Full deterministic rules, thresholds, and data sources used to classify Steam Early Access games as Active, Slowing Down, Stalled, Likely Abandoned, or Left Early Access.",
-  alternates: {
-    canonical: `${SITE_URL}/methodology`,
-  },
+  ...pageUrls("/methodology"),
 };
 
 export default function MethodologyPage() {

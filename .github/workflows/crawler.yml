@@ -37,7 +37,7 @@ jobs:
           JOB_TYPE: ${{ inputs.job_type }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           STEAM_WEB_API_KEY: ${{ secrets.STEAM_WEB_API_KEY }}
-          NEXT_PUBLIC_SITE_URL: ${{ secrets.NEXT_PUBLIC_SITE_URL }}
+          NEXT_PUBLIC_SITE_URL: https://eatrackers.com
           REVALIDATE_SECRET: ${{ secrets.REVALIDATE_SECRET }}
         run: |
           if [ -z "$DATABASE_URL" ]; then

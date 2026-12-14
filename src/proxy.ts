@@ -1,10 +1,8 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { isLegacyGoneSlug } from "./lib/legacy-slugs";
-
-/** Apex canonical host (no www). Origin has no trailing slash. */
-export const CANONICAL_HOST = "eatrackers.com";
-export const CANONICAL_ORIGIN = `https://${CANONICAL_HOST}`;
+import { CANONICAL_ORIGIN } from "./config/site";
+export { CANONICAL_HOST, CANONICAL_ORIGIN } from "./config/site";
 
 /**
  * Hostnames that must 301 to {@link CANONICAL_ORIGIN} with path + query preserved.
@@ -56,14 +54,17 @@ export function resolveIncomingHost(request: NextRequest): string | null {
 export function proxy(request: NextRequest) {
   const incomingHost = resolveIncomingHost(request);
   if (incomingHost && LEGACY_REDIRECT_HOSTS.has(incomingHost)) {
-    const dest = new URL(request.nextUrl.pathname + request.nextUrl.search, CANONICAL_ORIGIN);
+    const dest = new URL(CANONICAL_ORIGIN);
+    dest.pathname = request.nextUrl.pathname;
+    dest.search = request.nextUrl.search;
     return NextResponse.redirect(dest, 301);
   }
 
   const aliasPath = normalizeAliasPath(request.nextUrl.pathname);
   const aliasDestination = PATH_ALIAS_REDIRECTS[aliasPath];
   if (aliasDestination) {
-    const dest = request.nextUrl.clone();
+    const dest = new URL(CANONICAL_ORIGIN);
+    dest.search = request.nextUrl.search;
     dest.pathname = aliasDestination;
     return NextResponse.redirect(dest, 301);
   }

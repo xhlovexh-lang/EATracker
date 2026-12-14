@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { SITE_URL } from "../../lib/seo";
+import { pageUrls, SITE_URL } from "../../lib/seo";
 
 export const metadata: Metadata = {
   title: "Contact Us",
   description: "Contact EA Tracker for developer data corrections, press inquiries, or questions.",
-  alternates: { canonical: `${SITE_URL}/contact` },
+  ...pageUrls("/contact"),
 };
 
 export default function ContactPage() {

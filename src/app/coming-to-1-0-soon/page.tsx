@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { loadCatalog } from "../../lib/repository";
-import { buildItemListJsonLd, SITE_URL } from "../../lib/seo";
+import { buildItemListJsonLd, pageUrls, SITE_URL } from "../../lib/seo";
 import { GameCard } from "../../components/game-card";
 import { formatUtcDate } from "../../lib/status-engine";
 
@@ -10,9 +10,7 @@ export const metadata: Metadata = {
   title: "Coming to 1.0 Soon — Planned Early Access Graduations",
   description:
     "Steam Early Access games whose store pages mention a planned 1.0 date or Early Access duration, sorted by soonest stated timing.",
-  alternates: {
-    canonical: `${SITE_URL}/coming-to-1-0-soon`,
-  },
+  ...pageUrls("/coming-to-1-0-soon"),
 };
 
 export default async function ComingTo10SoonPage() {

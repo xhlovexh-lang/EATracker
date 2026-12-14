@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { loadCatalog } from "../../lib/repository";
-import { buildItemListJsonLd, SITE_URL } from "../../lib/seo";
+import { buildItemListJsonLd, pageUrls, SITE_URL } from "../../lib/seo";
 import { GameCard } from "../../components/game-card";
 import { formatUtcMonthYear } from "../../lib/status-engine";
 
@@ -16,9 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title,
     description,
-    alternates: {
-      canonical: `${SITE_URL}/abandoned-early-access-games`,
-    },
+    ...pageUrls("/abandoned-early-access-games"),
   };
 }
 
