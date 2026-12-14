@@ -15,6 +15,7 @@ const ALLOWED_JOBS = new Set<CrawlJobName>([
   "refresh-store",
   "refresh-news",
   "refresh-players",
+  "refresh-reviews",
   "rescore",
   "seed-migrate",
 ]);

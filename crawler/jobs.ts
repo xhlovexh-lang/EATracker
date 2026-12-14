@@ -16,6 +16,7 @@ import {
   DISCOVER_PAGES_PER_RUN,
   DISCOVER_SEARCH_LIMIT,
 } from "../src/config/discovery";
+import { STATUS_CONFIG } from "../src/config/status";
 import { evaluateGameStatus, maxDate } from "../src/lib/status-engine";
 import { createUniqueGameSlug } from "../src/lib/slug";
 import {
@@ -25,7 +26,8 @@ import {
   fetchSteamAppDetails,
   fetchSteamCmdBuildInfo,
   fetchSteamDeveloperNews,
-  fetchSteamReviewSummary,
+  fetchSteamReviewSummariesBatch,
+  type SteamReviewSummary,
 } from "./fetchers";
 
 export type CrawlJobName =
@@ -34,6 +36,7 @@ export type CrawlJobName =
   | "refresh-store"
   | "refresh-news"
   | "refresh-players"
+  | "refresh-reviews"
   | "rescore"
   | "seed-migrate";
 
@@ -78,7 +81,11 @@ export function discoveryBatch(
 
 export async function syncSingleApp(
   appid: number,
-  options?: { includePlayers?: boolean; includeEaPlan?: boolean }
+  options?: {
+    includePlayers?: boolean;
+    includeEaPlan?: boolean;
+    reviewBatch?: ReadonlyMap<number, SteamReviewSummary>;
+  }
 ): Promise<boolean> {
   const db = getDb();
   if (!db) {
@@ -114,7 +121,10 @@ export async function syncSingleApp(
     return true;
   }
 
-  const reviews = await fetchSteamReviewSummary(appid);
+  const batch = options?.reviewBatch ?? await fetchSteamReviewSummariesBatch([appid]);
+  const reviews = batch.get(appid);
+  // Omit these columns when Steam has no result, preserving the last good snapshot.
+  const reviewFields = reviews ? { ...reviews, reviewsCheckedAt: new Date() } : {};
   const buildInfo = await fetchSteamCmdBuildInfo(appid);
   const players = includePlayers ? await fetchCurrentPlayerCount(appid) : null;
   const eaPlan = includeEaPlan ? await fetchEarlyAccessPlanFromStorePage(appid) : null;
@@ -171,10 +181,7 @@ export async function syncSingleApp(
       leftEaAt,
       releaseDateRaw: store.releaseDateRaw,
       comingSoon: store.comingSoon ?? false,
-      reviewScoreDesc: reviews?.reviewScoreDesc ?? existing?.reviewScoreDesc,
-      totalPositive: reviews?.totalPositive ?? existing?.totalPositive ?? 0,
-      totalNegative: reviews?.totalNegative ?? existing?.totalNegative ?? 0,
-      totalReviews: reviews?.totalReviews ?? existing?.totalReviews ?? 0,
+      ...reviewFields,
       adult: store.adult ?? false,
       delisted: false,
       currentPlayers: players ?? existing?.currentPlayers ?? null,
@@ -201,10 +208,7 @@ export async function syncSingleApp(
         shortDescription: store.shortDescription,
         isEarlyAccess: store.isEarlyAccess ?? false,
         leftEaAt,
-        reviewScoreDesc: reviews?.reviewScoreDesc ?? existing?.reviewScoreDesc,
-        totalPositive: reviews?.totalPositive ?? existing?.totalPositive ?? 0,
-        totalNegative: reviews?.totalNegative ?? existing?.totalNegative ?? 0,
-        totalReviews: reviews?.totalReviews ?? existing?.totalReviews ?? 0,
+        ...reviewFields,
         adult: store.adult ?? false,
         delisted: false,
         currentPlayers: players ?? existing?.currentPlayers ?? null,
@@ -256,11 +260,16 @@ export async function syncSingleApp(
       .onConflictDoNothing();
   }
 
-  await rescoreSingleGame(appid);
+  const reviewsChanged = !!reviews && (
+    existing?.totalReviews !== reviews.totalReviews ||
+    existing.reviewPercentPositive !== reviews.reviewPercentPositive ||
+    existing.reviewScoreDesc !== reviews.reviewScoreDesc
+  );
+  await rescoreSingleGame(appid, reviewsChanged);
   return true;
 }
 
-export async function rescoreSingleGame(appid: number) {
+export async function rescoreSingleGame(appid: number, reviewsChanged = false) {
   const db = getDb();
   if (!db) return;
 
@@ -368,23 +377,26 @@ export async function rescoreSingleGame(appid: number) {
       },
     });
 
-  if (
-    (statusChanged || activityChanged) &&
-    process.env.NEXT_PUBLIC_SITE_URL &&
-    process.env.REVALIDATE_SECRET
-  ) {
-    try {
-      await fetch(`${process.env.NEXT_PUBLIC_SITE_URL}/api/revalidate`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-revalidate-secret": process.env.REVALIDATE_SECRET,
-        },
-        body: JSON.stringify({ appid, slug: game.slug }),
-      });
-    } catch (err) {
-      console.warn(`[Revalidate Warning] Could not ping /api/revalidate for ${appid}:`, err);
-    }
+  if (statusChanged || activityChanged || reviewsChanged) {
+    await notifySite({ appid, slug: game.slug });
+  }
+}
+
+async function notifySite(body: { appid: number; slug: string } | { reviewSlugs: string[] }) {
+  if (!process.env.NEXT_PUBLIC_SITE_URL || !process.env.REVALIDATE_SECRET) return;
+  try {
+    const response = await fetch(`${process.env.NEXT_PUBLIC_SITE_URL}/api/revalidate`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-revalidate-secret": process.env.REVALIDATE_SECRET,
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  } catch (err) {
+    console.warn("[Revalidate Warning] Could not refresh game pages:", err);
   }
 }
 
@@ -398,7 +410,8 @@ export interface JobResult {
 
 export async function runCrawlJob(
   job: CrawlJobName,
-  batchSize = CRON_BATCH_SIZE
+  batchSize = CRON_BATCH_SIZE,
+  options?: { allReviews?: boolean }
 ): Promise<JobResult> {
   const db = getDb();
   if (!db) {
@@ -430,9 +443,11 @@ export async function runCrawlJob(
         const batch = discoveryBatch(candidates, tracked, batchSize);
         notes = `offset=${offset} candidates=${candidates.length} known=${tracked.length} trackedEa=${trackedEa}`;
 
+        const reviewBatch = await fetchSteamReviewSummariesBatch(batch);
         for (const id of batch) {
           try {
             const success = await syncSingleApp(id, {
+              reviewBatch,
               includePlayers: true,
               includeEaPlan: false,
             });
@@ -447,6 +462,35 @@ export async function runCrawlJob(
         await setCrawlCursor("discover", String(nextOffset));
         notes += `; processed=${ok + failed} nextOffset=${nextOffset}`;
       }
+    } else if (job === "refresh-reviews") {
+      const query = db
+        .select({ appid: games.appid, slug: games.slug, totalReviews: games.totalReviews })
+        .from(games)
+        .orderBy(sql`${games.reviewsCheckedAt} ASC NULLS FIRST`, asc(games.appid));
+      const rows = await (options?.allReviews ? query : query.limit(500));
+      const summaries = await fetchSteamReviewSummariesBatch(rows.map((g) => g.appid));
+      const slugs: string[] = [];
+      for (const game of rows) {
+        const reviews = summaries.get(game.appid);
+        if (!reviews) {
+          failed++;
+          continue;
+        }
+        await db.update(games)
+          .set({ ...reviews, reviewsCheckedAt: new Date() })
+          .where(eq(games.appid, game.appid));
+        // Re-evaluate the existing thin-content rule only when its input crosses the threshold.
+        const min = STATUS_CONFIG.minIndexableReviews;
+        if (((game.totalReviews ?? 0) < min) !== (reviews.totalReviews < min)) {
+          await rescoreSingleGame(game.appid);
+        }
+        slugs.push(game.slug);
+        ok++;
+      }
+      for (let i = 0; i < slugs.length; i += 500) {
+        await notifySite({ reviewSlugs: slugs.slice(i, i + 500) });
+      }
+      notes = `selected=${rows.length} reviewed=${ok} unavailable=${failed}`;
     } else if (job === "rescore") {
       const cursorRaw = await getCrawlCursor("rescore");
       const offset = Number.parseInt(cursorRaw ?? "0", 10) || 0;
@@ -521,9 +565,11 @@ export async function runCrawlJob(
         targetIds = rows.map((r) => r.appid);
       }
 
+      const reviewBatch = await fetchSteamReviewSummariesBatch(targetIds);
       for (const id of targetIds) {
         try {
           const success = await syncSingleApp(id, {
+            reviewBatch,
             includePlayers: job !== "refresh-news",
             includeEaPlan: job === "refresh-store",
           });

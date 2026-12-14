@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       job_type:
-        description: "Crawler job to run (discover | refresh-hot | refresh-store | refresh-news | refresh-players | rescore | seed-migrate)"
+        description: "Crawler job to run (discover | refresh-hot | refresh-store | refresh-news | refresh-players | refresh-reviews | rescore | seed-migrate)"
         required: true
         default: "refresh-hot"
 

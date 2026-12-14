@@ -15,6 +15,7 @@ import {
 import {
   getAdjustedStatusLabel,
   getDeveloperStatement,
+  getReviewLabel,
   getLastUpdateAt,
   getSimilarActiveGames,
   isKnownGenreSlug,
@@ -121,11 +122,6 @@ export default async function GameDetailPage({
   const lastUpdateAt = getLastUpdateAt(game);
   const genreTags = game.tags.filter((tag) => isKnownGenreSlug(tag));
   const lastCheckedUtc = formatUtcDate(new Date().toISOString());
-
-  const positivePct =
-    game.totalReviews > 0
-      ? Math.round((game.totalPositive / game.totalReviews) * 100)
-      : 0;
 
   // Never show prices for KSP2 (and skip store price CTA wording there).
   const showPrice = game.appid !== 954850;
@@ -451,10 +447,12 @@ export default async function GameDetailPage({
               <span>Steam Reviews</span>
             </div>
             <p className="mt-1.5 text-sm font-bold text-slate-100">
-              {game.reviewScoreDesc} ({positivePct}%)
+              {getReviewLabel(game)}
             </p>
             <p className="mt-0.5 text-[11px] text-slate-400">
-              {game.totalReviews.toLocaleString()} reviews
+              {game.totalReviews > 0 || game.reviewPercentPositive != null
+                ? `${game.totalReviews.toLocaleString("en-US")} ${game.totalReviews === 1 ? "review" : "reviews"} across all languages`
+                : "Awaiting Steam data"}
             </p>
           </div>
         </div>

@@ -103,7 +103,8 @@ function mapDbRowToGameRecord(params: {
     isEarlyAccess: game.isEarlyAccess,
     eaStartDate: dateOnly(game.eaStartDate),
     leftEaAt: dateOnly(game.leftEaAt),
-    reviewScoreDesc: game.reviewScoreDesc ?? "No user reviews",
+    reviewScoreDesc: game.reviewScoreDesc ?? "Reviews unavailable",
+    reviewPercentPositive: game.reviewPercentPositive,
     totalPositive: game.totalPositive ?? 0,
     totalNegative: game.totalNegative ?? 0,
     totalReviews,
@@ -197,6 +198,10 @@ export interface CatalogSnapshot {
 
 let catalogCache: { expiresAt: number; value: CatalogSnapshot } | null = null;
 const CATALOG_CACHE_MS = 60_000;
+
+export function clearCatalogCache() {
+  catalogCache = null;
+}
 
 /**
  * Primary site data loader: Neon when available and non-empty, otherwise
