@@ -214,3 +214,35 @@ AppID 十位偶数分到 A，奇数分到 B。A 显示距上次 Steam 补丁或�
 - 检查 `/badge/valheim.svg` 的响应类型为 `image/svg+xml`，有效期为 21600 秒。一个不存在的游戏应返回 HTTP 200 和灰色 unknown 徽章。
 - 在游戏、榜单、分类、活动列表、当周和周归档页面检查 HTML 中的 `og:image` 和 `twitter:image`。按返回的完整地址请求图片，确认是 1200×630 PNG。游戏页应展示最近 12 个日历月的补丁记录。
 - 图片在运行时生成，使用与页面相同的数据库。分享图的 HTTP 缓存为一小时。第三方抓取器可能保留旧预览更久。
+
+### 4.3 开发者认领和声明
+
+使用新爬虫镜像运行上面的 `ensureSchema` 或先执行 `pnpm db:migrate`，再切换网站。迁移为原有 `reports` 表增加可空字段和两个仅用于开发者认领的唯一索引。若需要回滚网站，保留字段和认领记录即可。
+
+网站在游戏详情页提供 **I’m the developer** 入口。开发者在 `/developer/<Steam AppID>` 提交工作邮箱、证明链接和身份说明。相同游戏和邮箱重复提交时保留第一份待审核申请。认领不自动发信，也不改变游戏状态。只有 VPS 操作员能核实、签发发布码和撤销认领。
+
+在 VPS 的受信任终端中操作。邮件使用现有 Resend 配置，审核命令无需公开管理端口。
+
+```bash
+. /etc/eatracker/runtime.env
+review_claim() {
+  docker run --rm --log-driver=none --pull=never --network "$CRAWLER_NETWORK" \
+    --env-file /etc/eatracker/crawler.env --env-file /etc/eatracker/newsletter.env \
+    --entrypoint node "$CRAWLER_IMAGE" --import tsx crawler/claims.ts "$@"
+}
+review_claim list
+```
+
+| 命令参数 | 操作 |
+| --- | --- |
+| `show <认领ID>` | 私下查看申请内容。不要将输出粘贴到公开日志、工单或仓库。 |
+| `verified <AppID>` | 查询这个游戏已核实的认领 ID。 |
+| `verify <认领ID> --send` | 人工核实后批准并发邮件。同一游戏只能有一个已核实的认领。 |
+| `dismiss <认领ID>` | 驳回待审核的申请。 |
+| `renew <已核实的认领ID> --send` | 发新码到原核实邮箱，旧码立即失效。保留当前声明，直到开发者提交替代内容。 |
+| `revoke <已核实的认领ID>` | 撤销发布资格，停用发布码，隐藏声明并刷新游戏页。 |
+| `refresh <AppID>` | 撤销后如网站刷新失败，单独重试页面刷新。 |
+
+审核时从 Steam 商店核对 AppID、开发工作室及官方站点。通过独立查到的工作室联系渠道确认申请人获授权代表游戏，核对收件邮箱。不要仅凭申请人提交的链接确认身份。审核通过后再执行带 `--send` 的命令，这会实际投递邮件。使用已有认领申请换码时核对新旧申请的邮箱和身份，用原认领 ID 执行 `renew`，再用新申请 ID 执行 `dismiss`。
+
+发布码只适用于该游戏，七天内可用一次。网页仅显示公开声明原文和日期，申请资料和发布码不会显示。开发者提交的内容不传入评分、状态、补丁时间或 Steam 公告判定逻辑。

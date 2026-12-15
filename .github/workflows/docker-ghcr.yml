@@ -86,3 +86,6 @@ jobs:
           docker run --rm --network smoke -e DATABASE_URL=postgresql://postgres@db/postgres \
             --entrypoint node "ghcr.io/xhlovexh-lang/eatracker-crawler:${{ steps.meta.outputs.version }}" \
             --import tsx crawler/check-newsletter.ts
+          docker run --rm --network smoke -e DATABASE_URL=postgresql://postgres@db/postgres \
+            --entrypoint node "ghcr.io/xhlovexh-lang/eatracker-crawler:${{ steps.meta.outputs.version }}" \
+            --import tsx crawler/check-claims.ts

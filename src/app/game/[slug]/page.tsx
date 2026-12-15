@@ -1,9 +1,12 @@
+import { getDb } from "../../../db";
+import { publishedStatement } from "../../../lib/developer-claims";
 import { NewsletterForm } from "../../../components/newsletter-form";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import {
   ExternalLink,
+  ShieldCheck,
   Code2,
   CheckCircle2,
   AlertCircle,
@@ -125,6 +128,8 @@ export default async function GameDetailPage({
   const adjustedStatus = getAdjustedStatusLabel(game);
   const badgeStatus = adjustedStatus.activityScoreNote ? "stalled" : game.status;
   const statusMeta = STATUS_META[badgeStatus];
+  // Developer submissions are display-only. Never feed them into scoring or Steam evidence.
+  const roadmap = await publishedStatement(getDb(), game.appid);
   const developerStatement = getDeveloperStatement(game);
   const introOverride = getGameIntroOverride(game.appid);
   const lastUpdateAt = getLastUpdateAt(game);
@@ -293,7 +298,13 @@ export default async function GameDetailPage({
               href={`/report?appid=${game.appid}&game=${encodeURIComponent(game.name)}`}
               className="text-emerald-400 hover:underline"
             >
-              Developer? Correct this page
+              Report a correction
+            </Link>
+            <Link
+              href={`/developer/${game.appid}`}
+              className="mt-2 flex w-fit items-center gap-1.5 rounded-lg border border-slate-600 bg-slate-950/50 px-3 py-2 font-sans text-xs font-semibold text-slate-100 hover:border-emerald-400 sm:ml-auto"
+            >
+              <ShieldCheck size={15} aria-hidden /> I’m the developer
             </Link>
           </div>
         </div>
@@ -333,15 +344,31 @@ export default async function GameDetailPage({
         )}
       </section>
 
+      {roadmap && (
+        <section id="developer-statement" aria-label="Developer statement"
+          className="mb-6 scroll-mt-24 rounded-2xl border border-emerald-500/30 bg-slate-900/60 p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-base font-semibold">
+              <ShieldCheck className="text-emerald-300" size={18} aria-hidden /> Developer statement
+            </h2>
+            <time className="text-xs text-slate-400" dateTime={roadmap.date.toISOString()}>{formatUtcDate(roadmap.date)}</time>
+          </div>
+          <blockquote dir="auto" className="my-4 whitespace-pre-wrap border-l-2 border-emerald-400 pl-4 text-base leading-relaxed text-slate-100 [overflow-wrap:anywhere]">{roadmap.text}</blockquote>
+          <p className="text-xs leading-relaxed text-slate-400">
+            Submitted by a verified representative of this game. This statement does not affect the activity score or status.
+          </p>
+        </section>
+      )}
+
       {developerStatement && (
         <section
-          aria-label="Developer statement"
+          aria-label="Steam announcement"
           className="rounded-2xl border border-sky-500/30 bg-sky-950/20 p-5 sm:p-6 mb-6"
         >
           <div className="flex items-center gap-2 mb-2">
             <MessageSquare className="h-4 w-4 text-sky-300" />
             <h2 className="text-base font-semibold text-slate-100">
-              Developer statement
+              Developer statement on Steam
             </h2>
           </div>
           <p className="text-sm text-slate-200 leading-relaxed">

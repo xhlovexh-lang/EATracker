@@ -9,7 +9,9 @@ import {
   serial,
   primaryKey,
   index,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import type { GameStatusType } from "../config/status";
 
 export interface StatusReason {
@@ -198,13 +200,24 @@ export const crawlRuns = pgTable("crawl_runs", {
 export const reports = pgTable("reports", {
   id: serial("id").primaryKey(),
   appid: integer("appid").notNull(),
-  kind: text("kind").notNull(), // "external_roadmap" | "incorrect_date" | "left_ea" | "other"
+  kind: text("kind").notNull(), // "developer_claim" | "external_roadmap" | "incorrect_date" | "left_ea" | "other"
   url: text("url"),
   message: text("message").notNull(),
   email: text("email"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
-  status: text("status").notNull().default("pending"), // "pending" | "verified" | "dismissed"
-});
+  status: text("status").notNull().default("pending"), // pending | verified | dismissed | revoked
+  // Private verification materials stay separate from the only public fields below.
+  claimVerifiedAt: timestamp("claim_verified_at", { withTimezone: true }),
+  claimCodeHash: text("claim_code_hash"),
+  claimCodeExpiresAt: timestamp("claim_code_expires_at", { withTimezone: true }),
+  roadmapStatement: text("roadmap_statement"),
+  statementAt: timestamp("statement_at", { withTimezone: true }),
+}, (t) => [
+  uniqueIndex("reports_verified_developer").on(t.appid)
+    .where(sql`${t.kind} = 'developer_claim' AND ${t.status} = 'verified'`),
+  uniqueIndex("reports_pending_developer").on(t.appid, t.email)
+    .where(sql`${t.kind} = 'developer_claim' AND ${t.status} = 'pending'`),
+]);
 
 // Stable IDs allow per-game follows to be added without changing the subscription.
 export const subscribers = pgTable("subscribers", {
