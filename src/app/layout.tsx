@@ -36,6 +36,16 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className="dark">
+      <head>
+        {process.env.NODE_ENV === "production" && (
+          <script
+            defer
+            src="https://www.pvuv.ai/f.js"
+            data-site="PaXAbzHU"
+            data-api="https://in.pvuv.ai"
+          />
+        )}
+      </head>
       <body className="min-h-screen flex flex-col bg-slate-950 text-slate-100 antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
         <GoogleAnalytics />
         <SiteHeader />
