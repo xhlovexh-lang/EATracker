@@ -20,7 +20,7 @@ import { GameSearchAutocomplete } from "../components/game-search";
 import { GameCard } from "../components/game-card";
 import { feedTypes, SITE_URL } from "../lib/seo";
 
-export const revalidate = 86400; // ISR 1 day per Spec Section 7
+export const dynamic = "force-dynamic";
 
 function catalogDescription(count: string) {
   return `Track ${count} current and former Steam Early Access games. Compare patch histories, developer announcements and 1.0 releases before you buy.`;

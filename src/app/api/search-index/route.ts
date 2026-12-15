@@ -3,8 +3,7 @@ import { loadCatalog } from "../../../lib/repository";
 import { buildSearchIndex } from "../../../lib/search-index";
 
 export const runtime = "nodejs";
-/** Match ranking-page ISR cadence; search index is catalog-derived. */
-export const revalidate = 86400;
+export const dynamic = "force-dynamic";
 
 /**
  * Autocomplete catalog for the site header / search UI.
@@ -17,7 +16,7 @@ export async function GET() {
     { items },
     {
       headers: {
-        "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=86400",
+        "Cache-Control": "no-store",
       },
     }
   );

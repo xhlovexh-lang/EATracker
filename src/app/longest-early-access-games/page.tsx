@@ -23,7 +23,7 @@ import { StatusBadge } from "../../components/status-badge";
 import { RankingCover } from "../../components/ranking-cover";
 import { StillInEaShowAll } from "../../components/still-in-ea-show-all";
 
-export const revalidate = 86400;
+export const dynamic = "force-dynamic";
 
 const PAGE_PATH = "/longest-early-access-games";
 /** GSC keyword brief: longest early access + what-game-has-been-in-EA-the-longest intent. */

@@ -9,7 +9,7 @@ import {
 import { MIN_GAMES_FOR_LEFT_EA_INDEX } from "../../config/discovery";
 import type { GameRecord } from "../../lib/catalog";
 
-export const revalidate = 86400;
+export const dynamic = "force-dynamic";
 
 function post10Status(game: GameRecord): string {
   if (game.post10Patches <= 0) return "No post-1.0 patches recorded";

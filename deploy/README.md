@@ -162,3 +162,18 @@ docker ps --filter name=eatracker-crawler-
 # 等待上面列出的任务结束后执行
 mv -n /etc/eatracker/cron.disabled /etc/cron.d/eatracker
 ```
+
+### Catalog verification after deploying a standalone image
+
+The web image builds without DATABASE_URL. Supply it to the running web
+container before the first request. With no URL, local development uses the
+bundled JSON catalog. A configured but empty or unavailable database fails
+readiness and must be repaired before switching traffic.
+
+Before any crawler run or manual invalidation, compare the gameCount from
+/api/health/db to the length of items from /api/search-index and the totals on
+/ and /stats. All must agree. Search must send Cache-Control: no-store.
+The server shares a 60-second catalog snapshot between requests. Each authorized
+POST to /api/revalidate clears it and expires affected ISR pages. Verify the
+next search includes a newly discovered game. Sitemap totals can be lower
+because only indexable game pages are included.

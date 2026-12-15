@@ -57,15 +57,13 @@ export function toUtcDate(val: Date | string | null | undefined): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+const utcDateFormatter = new Intl.DateTimeFormat("en-US", {
+  month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
+});
+
 export function formatUtcDate(date: Date | string | null | undefined): string {
   const d = toUtcDate(date);
-  if (!d) return "Never";
-  return d.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+  return d ? utcDateFormatter.format(d) : "Never";
 }
 
 export function formatUtcMonthYear(date: Date | string | null | undefined): string {

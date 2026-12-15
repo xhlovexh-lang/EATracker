@@ -29,6 +29,9 @@ export async function POST(req: Request) {
   revalidatePath("/genre/[genre]/[status]", "page");
   revalidatePath("/lists/[list]", "page");
   revalidatePath("/longest-early-access-games");
+  revalidatePath("/api/search-index");
+  revalidatePath("/api/longest-early-access/still-in-ea");
+  revalidatePath("/llms.txt");
   revalidatePath("/sitemap.xml");
   revalidatePath("/sitemaps/lists.xml");
   revalidatePath("/");

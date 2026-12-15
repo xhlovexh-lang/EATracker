@@ -141,50 +141,45 @@ async function loadGamesFromDb(): Promise<GameRecord[] | null> {
   const db = getDb();
   if (!db) return null;
 
-  try {
-    const rows = await db
-      .select({
-        game: games,
-        status: gameStatus,
-      })
-      .from(games)
-      .leftJoin(gameStatus, eq(games.appid, gameStatus.appid))
-      .orderBy(desc(games.totalReviews));
+  const rows = await db
+    .select({
+      game: games,
+      status: gameStatus,
+    })
+    .from(games)
+    .leftJoin(gameStatus, eq(games.appid, gameStatus.appid))
+    .orderBy(desc(games.totalReviews));
 
-    if (rows.length === 0) return null;
+  if (rows.length === 0) throw new Error("Database catalog is empty");
 
-    const news = await db
-      .select()
-      .from(newsItems)
-      .orderBy(desc(newsItems.date));
+  const news = await db
+    .select()
+    .from(newsItems)
+    .orderBy(desc(newsItems.date));
 
-    const newsByApp = new Map<number, GameAnnouncement[]>();
-    for (const item of news) {
-      const list = newsByApp.get(item.appid) ?? [];
-      list.push({
-        gid: item.gid,
-        title: item.title,
-        url: item.url,
-        date: item.date.toISOString(),
-        tags: item.tags ?? [],
-        isPatch: item.isPatch,
-        isPatchHeuristic: item.isPatchHeuristic,
-        excerpt: item.excerpt ?? "",
-      });
-      newsByApp.set(item.appid, list);
-    }
-
-    return rows.map(({ game, status }) =>
-      mapDbRowToGameRecord({
-        game,
-        status,
-        announcements: newsByApp.get(game.appid) ?? [],
-      })
-    );
-  } catch (err) {
-    console.warn("[repository] DB load failed, will fall back to JSON:", err);
-    return null;
+  const newsByApp = new Map<number, GameAnnouncement[]>();
+  for (const item of news) {
+    const list = newsByApp.get(item.appid) ?? [];
+    list.push({
+      gid: item.gid,
+      title: item.title,
+      url: item.url,
+      date: item.date.toISOString(),
+      tags: item.tags ?? [],
+      isPatch: item.isPatch,
+      isPatchHeuristic: item.isPatchHeuristic,
+      excerpt: item.excerpt ?? "",
+    });
+    newsByApp.set(item.appid, list);
   }
+
+  return rows.map(({ game, status }) =>
+    mapDbRowToGameRecord({
+      game,
+      status,
+      announcements: newsByApp.get(game.appid) ?? [],
+    })
+  );
 }
 
 export type CatalogSource = "database" | "json-fallback";
@@ -199,7 +194,10 @@ export interface CatalogSnapshot {
 
 // App pages and route handlers can load separate module instances on the VPS.
 // Share the cache within this server process so /api/revalidate clears both.
-type CatalogCache = { snapshot?: { expiresAt: number; value: CatalogSnapshot } };
+type CatalogCache = {
+  snapshot?: { expiresAt: number; value: CatalogSnapshot };
+  pending?: Promise<CatalogSnapshot>;
+};
 const server = globalThis as typeof globalThis & { eatrackerCatalog?: CatalogCache };
 const CATALOG_CACHE_MS = 60_000;
 
@@ -208,40 +206,34 @@ export function clearCatalogCache() {
   server.eatrackerCatalog = {};
 }
 
-/**
- * Primary site data loader: Neon when available and non-empty, otherwise
- * data/imported-games.json so the site never breaks.
- */
-export async function loadCatalog(options?: {
-  bypassCache?: boolean;
-}): Promise<CatalogSnapshot> {
-  const now = Date.now();
-  const cache = (server.eatrackerCatalog ??= {});
-  if (!options?.bypassCache && cache.snapshot && cache.snapshot.expiresAt > now) {
-    return cache.snapshot.value;
-  }
-
+/** JSON is for offline runs only. Never publish it after a database failure. */
+async function readCatalog(): Promise<CatalogSnapshot> {
   const fromDb = await loadGamesFromDb();
-  let source: CatalogSource = "json-fallback";
-  let games: GameRecord[];
-
-  if (fromDb && fromDb.length > 0) {
-    source = "database";
-    games = fromDb;
-  } else {
-    games = getJsonFallbackGames().map(withFreshVerdict);
-  }
-
-  const value: CatalogSnapshot = {
-    source,
+  const games = fromDb ?? getJsonFallbackGames().map(withFreshVerdict);
+  return {
+    source: fromDb ? "database" : "json-fallback",
     games,
     stats: buildCatalogStatsFromGames(games),
     genres: buildGenreCategoriesFromGames(games),
     gameCount: games.length,
   };
+}
 
-  cache.snapshot = { expiresAt: now + CATALOG_CACHE_MS, value };
-  return value;
+export async function loadCatalog(options?: { bypassCache?: boolean }): Promise<CatalogSnapshot> {
+  if (options?.bypassCache) clearCatalogCache();
+  const cache = (server.eatrackerCatalog ??= {});
+  if (cache.snapshot && cache.snapshot.expiresAt > Date.now()) return cache.snapshot.value;
+  if (cache.pending) return cache.pending;
+
+  // Coalesce simultaneous cold requests. Only write to this cache generation.
+  cache.pending = readCatalog();
+  try {
+    const value = await cache.pending;
+    cache.snapshot = { expiresAt: Date.now() + CATALOG_CACHE_MS, value };
+    return value;
+  } finally {
+    delete cache.pending;
+  }
 }
 
 export async function getGameCountFromDb(): Promise<{
