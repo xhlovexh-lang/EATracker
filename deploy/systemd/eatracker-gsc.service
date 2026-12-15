@@ -1,0 +1,13 @@
+[Unit]
+Description=Generate the private EA Tracker Search Console report
+Requires=docker.service
+Wants=network-online.target
+After=docker.service network-online.target
+ConditionPathExists=/etc/eatracker/gsc.env
+OnFailure=eatracker-crawler-alert@gsc.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/eatracker/runtime.env
+ExecStart=/usr/bin/docker run --rm --init --pull=never --name eatracker-gsc --env-file /etc/eatracker/gsc.env --mount type=bind,src=/var/lib/eatracker/docs/gsc,dst=/app/docs/gsc --entrypoint node ${CRAWLER_IMAGE} --import tsx scripts/gsc-report.ts
+TimeoutStartSec=15min

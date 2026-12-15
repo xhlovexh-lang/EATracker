@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { loadCatalog } from "../../../lib/repository";
+import { gameTitleTest, titleExperimentStart } from "../../../lib/seo";
 import { buildSearchIndex } from "../../../lib/search-index";
 
 export const runtime = "nodejs";
@@ -11,9 +12,14 @@ export const dynamic = "force-dynamic";
  */
 export async function GET() {
   const catalog = await loadCatalog();
-  const items = buildSearchIndex(catalog.games);
+  const now = new Date();
+  const experimentStart = titleExperimentStart(now);
+  const index = buildSearchIndex(catalog.games);
+  const items = experimentStart
+    ? index.map((item, i) => ({ ...item, variant: gameTitleTest(catalog.games[i], now)?.variant }))
+    : index;
   return NextResponse.json(
-    { items },
+    { items, experimentStart, source: catalog.source },
     {
       headers: {
         "Cache-Control": "no-store",

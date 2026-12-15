@@ -177,3 +177,32 @@ The server shares a 60-second catalog snapshot between requests. Each authorized
 POST to /api/revalidate clears it and expires affected ISR pages. Verify the
 next search includes a newly discovered game. Sitemap totals can be lower
 because only indexable game pages are included.
+
+### 阶段三　Search Console 周报
+
+周报容器复用爬虫镜像，通过公网读取本站搜索索引和列表站点地图。网站和爬虫镜像均需包含本次变更。任务不使用爬虫数据库、邮件或 Steam 凭据。
+
+1. 为服务账号所在项目启用 Search Console API，在目标资源中给服务账号邮箱授予读取效果报告的权限。参见 [Google 服务账号授权](https://developers.google.com/identity/protocols/oauth2/service-account)和 [Search Analytics 查询](https://developers.google.com/webmaster-tools/v1/searchanalytics/query)。
+2. 将服务账号 JSON 压缩为一行，保留私钥中的转义换行。写入仅 root 可读的 `/etc/eatracker/gsc.env`，格式为 `GSC_SERVICE_ACCOUNT_JSON=单行JSON`，不额外包引号。默认资源为 `sc-domain:eatrackers.com`。只授权网址前缀时另加 `GSC_SITE_URL=https://eatrackers.com/`。无需把密钥放入网站环境或 GitHub。
+3. 先手动运行一次。检查报告覆盖日期、页面总量和候选列表后，再启用北京时间每周一 10:30 的定时任务。
+
+```bash
+chmod 600 /etc/eatracker/gsc.env
+install -d -m 700 -o 1000 -g 1000 /var/lib/eatracker/docs/gsc
+install -m 644 deploy/systemd/eatracker-gsc.{service,timer} /etc/systemd/system/
+systemctl daemon-reload
+systemctl start eatracker-gsc.service
+journalctl -u eatracker-gsc.service -n 20
+ls -l /var/lib/eatracker/docs/gsc
+systemctl enable --now eatracker-gsc.timer
+```
+
+容器以 node 用户运行，官方镜像默认 UID 为 1000。容器内的 `docs/gsc/YYYY-MM-DD.md` 映射至 VPS 的私有目录。也可在已注入相同环境变量的本地终端执行 `pnpm gsc:report`。报告文件名使用北京时间，数据窗口使用 GSC 太平洋时间。同日重跑成功后覆盖当天文件。明细含搜索词，已排除在 Git 和 Docker 上下文之外。
+
+### 游戏页标题实验
+
+先保留一份基线周报。确认两组标题后，在网站 `.env` 设置 `TITLE_EXPERIMENT_START=YYYY-MM-DD`，填写实际启动的太平洋日期，重新创建网站容器以清除旧 ISR 页面。抽查 `/api/search-index` 中的 experimentStart、variant 与对应详情页的 HTML title。周报以网站返回的开始日和分组为准。实验关闭时旧模板继续生效。
+
+AppID 十位偶数分到 A，奇数分到 B。A 显示距上次 Steam 补丁或构建的天数，B 显示上次更新的月份。过滤不允许索引、已毕业、无更新日期、开发者声明需特殊措辞和标题过长的游戏。实验期间避免重写参与页面。待完整 28 天数据定稿后，周报单独查询首个 28 天窗口，展示两组总点击与总展示计算的 CTR。按报告生成时符合条件的游戏统计，人工检查分组变化、排名与样本规模后再决定是否采用胜出模板。
+
+回滚时移除网站的实验开始日并重新创建容器。若要回滚爬虫镜像，先执行 `systemctl disable --now eatracker-gsc.timer`。

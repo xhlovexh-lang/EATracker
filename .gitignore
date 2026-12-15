@@ -12,3 +12,6 @@ coverage/
 .vercel
 .env*
 *.tsbuildinfo
+
+# Private Search Console query data
+docs/gsc/
