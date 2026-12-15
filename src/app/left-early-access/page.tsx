@@ -1,3 +1,4 @@
+import { listLeftEa2026 } from "../../lib/collections";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { loadCatalog } from "../../lib/repository";
@@ -29,17 +30,6 @@ function eaDays(game: GameRecord): number | null {
   const end = new Date(game.leftEaAt).getTime();
   if (Number.isNaN(start) || Number.isNaN(end) || end < start) return null;
   return Math.floor((end - start) / (24 * 3600 * 1000));
-}
-
-/** Brief #7: this page lists 2026 Early Access graduations only. */
-function leftEaIn2026(game: GameRecord): boolean {
-  return Boolean(game.leftEaAt?.startsWith("2026-"));
-}
-
-function listLeftEa2026(games: GameRecord[]): GameRecord[] {
-  return games
-    .filter((g) => (g.status === "left_early_access" || Boolean(g.leftEaAt)) && leftEaIn2026(g))
-    .sort((a, b) => (b.leftEaAt ?? "").localeCompare(a.leftEaAt ?? ""));
 }
 
 export async function generateMetadata(): Promise<Metadata> {

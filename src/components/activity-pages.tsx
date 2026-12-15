@@ -1,7 +1,6 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { feeds, feedKeys, MIN_WEEK_EVENTS, weeklyKinds, weekStart, type Feed } from "../lib/event-index";
-import { loadEvents } from "../lib/event-repository";
+import { feeds, feedKeys, MIN_WEEK_EVENTS, weeklyKinds, type Feed } from "../lib/event-index";
+import { loadEvents, weeklyReport } from "../lib/event-repository";
 import { buildItemListJsonLd, pageUrls, SITE_URL } from "../lib/seo";
 import { formatUtcDate } from "../lib/status-engine";
 import { GameCard } from "./game-card";
@@ -59,17 +58,6 @@ export async function ActivityFeed({ feed }: { feed: Feed }) {
       </div>
     </div>
   );
-}
-
-async function weeklyReport(requested?: string) {
-  const { weeks, current } = await loadEvents();
-  const week = requested ?? current;
-  const start = weekStart(week);
-  if (!start || week > current) notFound();
-  const entries = weeks.get(week) ?? [];
-  const end = new Date(start.getTime() + 6 * 86400_000);
-  const range = `${formatUtcDate(start)} – ${formatUtcDate(end)}`;
-  return { weeks, current, week, range, entries };
 }
 
 export async function weekMetadata(requested?: string) {

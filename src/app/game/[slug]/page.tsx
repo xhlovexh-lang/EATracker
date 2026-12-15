@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import {
   ExternalLink,
+  Code2,
   CheckCircle2,
   AlertCircle,
   Clock,
@@ -35,6 +36,7 @@ import {
 import { formatDurationDays, formatUtcDate } from "../../../lib/status-engine";
 import { STATUS_META } from "../../../config/status";
 import { PREBUILD_GAME_LIMIT } from "../../../config/discovery";
+import { EmbedBadge } from "../../../components/embed-badge";
 import { StatusBadge } from "../../../components/status-badge";
 import { GameCover } from "../../../components/game-cover";
 import { getGameComparison } from "../../../lib/genre-stats";
@@ -88,7 +90,6 @@ export async function generateMetadata({
       description: seo.description,
       url: seo.canonical,
       type: "article",
-      images: game.headerImage ? [{ url: game.headerImage }] : undefined,
     },
   };
 }
@@ -121,8 +122,9 @@ export default async function GameDetailPage({
   const { genre: primaryGenre, similarActive, days, medianDays, medianPatches } =
     getGameComparison(game, catalog.games, snapshotDate);
   const patchScale = Math.max(1, game.patches12m, medianPatches ?? 0);
-  const statusMeta = STATUS_META[game.status];
   const adjustedStatus = getAdjustedStatusLabel(game);
+  const badgeStatus = adjustedStatus.activityScoreNote ? "stalled" : game.status;
+  const statusMeta = STATUS_META[badgeStatus];
   const developerStatement = getDeveloperStatement(game);
   const introOverride = getGameIntroOverride(game.appid);
   const lastUpdateAt = getLastUpdateAt(game);
@@ -252,6 +254,9 @@ export default async function GameDetailPage({
                 <ExternalLink className="h-3.5 w-3.5" />
               </a>
 
+              <a href="#embed-badge" className="inline-flex items-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-200 hover:border-emerald-400 hover:text-emerald-300">
+                <Code2 aria-hidden size={15} /> Embed badge
+              </a>
               {genreTags.map((tag) => (
                 <Link
                   key={tag}
@@ -274,7 +279,7 @@ export default async function GameDetailPage({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-3">
           <div className="flex flex-wrap items-center gap-3">
             <StatusBadge
-              status={game.status}
+              status={badgeStatus}
               size="lg"
               label={adjustedStatus.label}
             />
@@ -657,6 +662,8 @@ export default async function GameDetailPage({
           </div>
         </section>
       )}
+
+      <EmbedBadge slug={game.slug} name={game.name} />
 
       <NewsletterForm gameSlug={game.slug} />
 
