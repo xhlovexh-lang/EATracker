@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { GET } from "../app/badge/[file]/route";
 import { getAllGames } from "../lib/catalog";
+import * as events from "../lib/event-repository";
 import { badgeLinks } from "../lib/embed";
 import { renderBadge, shareStatus } from "../lib/share-status";
 import { gameCard, listCard, weekCard } from "../lib/social-card";
@@ -53,6 +54,17 @@ describe("embeddable status badge", () => {
 });
 
 describe("Open Graph images", () => {
+  it("renders nonzero weekly counts through the PNG encoder", async () => {
+    const report = await events.weeklyReport("2026-w01");
+    vi.spyOn(events, "weeklyReport").mockResolvedValueOnce({
+      ...report,
+      entries: [{ game: sample, appid: sample.appid, kind: "revived", occurredAt: new Date("2026-01-01") }],
+    });
+    const response = await weekCard("2026-w01");
+    expect((await response.arrayBuffer()).byteLength).toBeGreaterThan(1000);
+    vi.restoreAllMocks();
+  });
+
   it("renders game charts, empty and populated lists and a weekly archive as 1200×630 PNGs", async () => {
     const card = { ...sample, name: "A very long game with patches in the last twelve months" };
     for (const response of [

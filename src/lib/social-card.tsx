@@ -125,7 +125,9 @@ export async function weekCard(requested?: string) {
       <div style={{ display: "flex", justifyContent: "space-between" }}>
         {weeklyKinds.map(kind => (
           <div key={kind} style={{ display: "flex", flexDirection: "column", width: 340, paddingTop: 14, paddingBottom: 16, borderTop: "3px solid #38505e" }}>
-            <div style={{ fontSize: 90, fontWeight: 700, color: weekColors[kind] }}>{entries.filter(e => e.kind === kind).length}</div>
+            <div style={{ display: "flex", fontSize: 90, fontWeight: 700, color: weekColors[kind] }}>
+              {String(entries.filter(e => e.kind === kind).length)}
+            </div>
             <div style={{ fontSize: 29 }}>{feeds[kind].label}</div>
           </div>
         ))}
