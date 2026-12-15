@@ -4,6 +4,8 @@ import { loadCatalog } from "../../lib/repository";
 import { SITE_URL } from "../../lib/seo";
 import { STATUS_CONFIG } from "../../config/status";
 
+export const dynamic = "force-dynamic";
+
 /**
  * `/llms.txt` — Machine-readable guide for AI Search Engines
  */
@@ -52,7 +54,7 @@ ${sampleLines}
   return new NextResponse(body, {
     headers: {
       "Content-Type": "text/plain; charset=utf-8",
-      "Cache-Control": "public, max-age=3600, s-maxage=86400",
+      "Cache-Control": "public, max-age=0, must-revalidate",
     },
   });
 }

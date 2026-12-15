@@ -56,15 +56,13 @@ export async function GET() {
     );
   }
 
+  const ready = (countResult.count ?? 0) > 0;
   return NextResponse.json({
-    ok: true,
+    ok: ready,
     databaseConfigured: true,
     gameCount: countResult.count,
     jsonFallbackCount,
-    usingFallback: (countResult.count ?? 0) === 0,
-    message:
-      (countResult.count ?? 0) === 0
-        ? "Database reachable but empty; site serves JSON fallback until seed/cron runs."
-        : "Database reachable",
-  });
+    usingFallback: false,
+    message: ready ? "Database reachable" : "Database catalog is empty",
+  }, { status: ready ? 200 : 503 });
 }

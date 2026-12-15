@@ -6,7 +6,7 @@ import { loadCatalog } from "../../lib/repository";
 import { feedTypes, SITE_NAME, SITE_URL } from "../../lib/seo";
 import { formatUtcDate, formatUtcMonthYear } from "../../lib/status-engine";
 
-export const revalidate = 86400;
+export const dynamic = "force-dynamic";
 
 const PAGE_PATH = "/stats";
 const PAGE_TITLE = "Steam Early Access Abandonment Stats (2026)";

@@ -18,6 +18,8 @@ export const revalidate = 86400;
 export const dynamicParams = true;
 
 export async function generateStaticParams() {
+  // The standalone image gets its database at runtime. Generate ISR pages on first use.
+  if (!process.env.DATABASE_URL) return [];
   const catalog = await loadCatalog();
   return catalog.genres.map((g) => ({ genre: g.slug }));
 }

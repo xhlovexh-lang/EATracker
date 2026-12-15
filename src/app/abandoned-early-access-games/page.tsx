@@ -5,7 +5,7 @@ import { buildItemListJsonLd, pageUrls, SITE_URL } from "../../lib/seo";
 import { GameCard } from "../../components/game-card";
 import { formatUtcMonthYear } from "../../lib/status-engine";
 
-export const revalidate = 86400;
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const catalog = await loadCatalog();

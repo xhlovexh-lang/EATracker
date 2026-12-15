@@ -45,6 +45,8 @@ export const revalidate = 86400; // 24h ISR + on-demand revalidation via /api/re
 export const dynamicParams = true; // remaining games render on demand (ISR)
 
 export async function generateStaticParams() {
+  // The standalone image gets its database at runtime. Generate ISR pages on first use.
+  if (!process.env.DATABASE_URL) return [];
   const top = await getTopGamesForStaticParams(PREBUILD_GAME_LIMIT);
   return top.map((g) => ({ slug: g.slug }));
 }

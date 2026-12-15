@@ -7,7 +7,7 @@ import {
 import { loadCatalog } from "../../../../lib/repository";
 
 export const runtime = "nodejs";
-export const revalidate = 86400;
+export const dynamic = "force-dynamic";
 
 /**
  * Rows beyond the SSR Top-N for /longest-early-access-games “Show all”.
@@ -32,7 +32,7 @@ export async function GET(request: Request) {
     },
     {
       headers: {
-        "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=86400",
+        "Cache-Control": "no-store",
       },
     }
   );

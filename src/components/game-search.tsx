@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Search, ArrowRight } from "lucide-react";
@@ -27,25 +27,24 @@ export function GameSearchAutocomplete({
     "idle" | "loading" | "ready" | "error"
   >(initialItems && initialItems.length > 0 ? "ready" : "idle");
   const router = useRouter();
+  const loadedAt = useRef(0);
 
   useEffect(() => {
     if (initialItems && initialItems.length > 0) {
+      loadedAt.current = Date.now();
       setItems(initialItems);
       setIndexStatus("ready");
     }
   }, [initialItems]);
 
   const ensureIndex = () => {
-    if (indexStatus === "ready" || indexStatus === "loading") return;
-    if (items.length > 0) {
-      setIndexStatus("ready");
-      return;
-    }
+    if (indexStatus === "loading" || Date.now() - loadedAt.current < 60_000) return;
     setIndexStatus("loading");
-    void fetch("/api/search-index")
+    void fetch("/api/search-index", { cache: "no-store" })
       .then(async (res) => {
         if (!res.ok) throw new Error(`search-index ${res.status}`);
         const data = (await res.json()) as { items?: SearchableGameItem[] };
+        loadedAt.current = Date.now();
         setItems(Array.isArray(data.items) ? data.items : []);
         setIndexStatus("ready");
       })

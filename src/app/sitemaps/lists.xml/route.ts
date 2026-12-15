@@ -6,6 +6,8 @@ import { collectionPaths } from "../../../lib/collections";
 import { ALL_PUBLIC_GUIDE_PATHS } from "../../../lib/guides";
 import { SITE_URL } from "../../../lib/seo";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   const catalog = await loadCatalog();
   const events = await loadEvents();

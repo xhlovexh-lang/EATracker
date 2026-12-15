@@ -5,7 +5,7 @@ import { buildItemListJsonLd, pageUrls, SITE_URL } from "../../lib/seo";
 import { GameCard } from "../../components/game-card";
 import { formatUtcDate } from "../../lib/status-engine";
 
-export const revalidate = 86400;
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Coming to 1.0 Soon — Planned Early Access Graduations",

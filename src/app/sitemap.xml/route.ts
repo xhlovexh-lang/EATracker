@@ -3,6 +3,8 @@ import { SITE_URL } from "../../lib/seo";
 import { listIndexableGamesForSitemap, loadCatalog } from "../../lib/repository";
 import { SITEMAP_SHARD_SIZE } from "../../config/discovery";
 
+export const dynamic = "force-dynamic";
+
 /**
  * Sitemap Index (`/sitemap.xml`) pointing to `/sitemaps/lists.xml` and
  * sharded `/sitemaps/games-N.xml` files (≤ 5,000 URLs each).
