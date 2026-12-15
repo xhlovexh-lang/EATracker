@@ -210,6 +210,20 @@ export async function ensureSchema(databaseUrl = process.env.DATABASE_URL): Prom
       )
     `);
 
+    // Keep in sync with drizzle/0003_developer_claims.sql.
+    await pool.query(`
+      ALTER TABLE reports
+        ADD COLUMN IF NOT EXISTS claim_verified_at timestamptz,
+        ADD COLUMN IF NOT EXISTS claim_code_hash text,
+        ADD COLUMN IF NOT EXISTS claim_code_expires_at timestamptz,
+        ADD COLUMN IF NOT EXISTS roadmap_statement text,
+        ADD COLUMN IF NOT EXISTS statement_at timestamptz;
+      CREATE UNIQUE INDEX IF NOT EXISTS reports_verified_developer ON reports (appid)
+        WHERE kind = 'developer_claim' AND status = 'verified';
+      CREATE UNIQUE INDEX IF NOT EXISTS reports_pending_developer ON reports (appid, email)
+        WHERE kind = 'developer_claim' AND status = 'pending';
+    `);
+
     // Keep in sync with drizzle/0002_subscribers.sql.
     await pool.query(`
       CREATE TABLE IF NOT EXISTS "subscribers" (

@@ -23,6 +23,11 @@ export default function PrivacyPage() {
         We collect information voluntarily submitted through our Developer Correction Form (<code className="font-mono">/report</code>), where an email address is optional and used solely to notify you when a data correction request has been reviewed.
       </p>
       <p>
+        When you claim a game, we store your work email, proof link and verification note for manual
+        review. We use Resend to send publishing codes to verified contacts. Your claim details stay
+        private. Publishing makes your statement and its publication date public on the game page.
+      </p>
+      <p>
         If you request Early Access Weekly, we store your email address, confirmation and delivery
         status, and a private unsubscribe token. Resend processes your address to deliver confirmation
         and weekly emails. Weekly delivery starts only after you confirm. Unsubscribing deletes your

@@ -1,24 +1,8 @@
+import { submissionLimit } from "../../../lib/submission-limit";
 import { getDb } from "../../../db";
 import { emailAddress, newsletterReady, requestSubscription } from "../../../lib/newsletter";
 
-// One VPS process. Cap requests from a single source as well as total provider usage.
-// The database independently limits each address across restarts.
-const attempts = new Map<string, number>();
-let resetAt = 0;
-let count = 0;
-function rateLimited(req: Request) {
-  if (Date.now() >= resetAt) {
-    resetAt = Date.now() + 60_000;
-    attempts.clear();
-    count = 0;
-  }
-  if (++count > 30) return true;
-  const source = req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim();
-  if (!source) return false;
-  const n = (attempts.get(source) ?? 0) + 1;
-  attempts.set(source, n);
-  return n > 5;
-}
+const rateLimited = submissionLimit();
 
 export async function POST(req: Request) {
   if (req.headers.get("content-type")?.split(";")[0] !== "application/json" ||
