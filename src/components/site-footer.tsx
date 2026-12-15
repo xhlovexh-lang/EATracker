@@ -52,6 +52,11 @@ export function SiteFooter() {
                 </Link>
               </li>
               <li>
+                <Link href="/research" className="hover:text-slate-200">
+                  Research &amp; Datasets
+                </Link>
+              </li>
+              <li>
                 <Link href="/stats" className="hover:text-slate-200">
                   Global Early Access Statistics
                 </Link>

@@ -1,3 +1,4 @@
+import research from "../../../../public/research/2026/report.json";
 import { NextResponse } from "next/server";
 import { loadEvents } from "../../../lib/event-repository";
 import { loadCatalog } from "../../../lib/repository";
@@ -27,6 +28,8 @@ export async function GET() {
     "/left-early-access",
     "/coming-to-1-0-soon",
     "/stats",
+    "/research",
+    "/research/early-access-abandonment-2026",
     "/methodology",
     ...ALL_PUBLIC_GUIDE_PATHS,
     ...indexableGenrePaths,
@@ -37,8 +40,8 @@ export async function GET() {
     .map(
       (p) => `  <url>
     <loc>${SITE_URL}${p}</loc>
-    <lastmod>${lastmod}</lastmod>
-    <changefreq>daily</changefreq>
+    <lastmod>${p.startsWith("/research") ? research.date : lastmod}</lastmod>
+    <changefreq>${p.startsWith("/research") ? "yearly" : "daily"}</changefreq>
   </url>`
     )
     .join("\n");

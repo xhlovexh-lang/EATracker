@@ -1,0 +1,660 @@
+{
+  "date": "2026-12-15",
+  "tracked": 1105,
+  "current": 1083,
+  "older": 528,
+  "unknown": 56,
+  "measured": 1027,
+  "price": [
+    {
+      "label": "Under $10",
+      "older": 298,
+      "unknown": 32,
+      "measured": 464
+    },
+    {
+      "label": "$10–19.99",
+      "older": 99,
+      "unknown": 3,
+      "measured": 279
+    },
+    {
+      "label": "Free / $0",
+      "older": 120,
+      "unknown": 21,
+      "measured": 192
+    },
+    {
+      "label": "$20–29.99",
+      "older": 3,
+      "unknown": 0,
+      "measured": 65
+    },
+    {
+      "label": "$30+",
+      "older": 2,
+      "unknown": 0,
+      "measured": 20
+    },
+    {
+      "label": "Unknown",
+      "older": 6,
+      "unknown": 0,
+      "measured": 7
+    }
+  ],
+  "reviews": [
+    {
+      "label": "0–99",
+      "older": 424,
+      "unknown": 53,
+      "measured": 627
+    },
+    {
+      "label": "100–999",
+      "older": 85,
+      "unknown": 3,
+      "measured": 215
+    },
+    {
+      "label": "1,000–9,999",
+      "older": 11,
+      "unknown": 0,
+      "measured": 125
+    },
+    {
+      "label": "10,000+",
+      "older": 8,
+      "unknown": 0,
+      "measured": 60
+    }
+  ],
+  "genre": [
+    {
+      "label": "Indie",
+      "older": 414,
+      "unknown": 40,
+      "measured": 754
+    },
+    {
+      "label": "Action",
+      "older": 276,
+      "unknown": 19,
+      "measured": 492
+    },
+    {
+      "label": "Simulation",
+      "older": 166,
+      "unknown": 14,
+      "measured": 399
+    },
+    {
+      "label": "Adventure",
+      "older": 171,
+      "unknown": 17,
+      "measured": 313
+    },
+    {
+      "label": "Casual",
+      "older": 173,
+      "unknown": 25,
+      "measured": 303
+    },
+    {
+      "label": "Strategy",
+      "older": 124,
+      "unknown": 12,
+      "measured": 279
+    },
+    {
+      "label": "RPG",
+      "older": 119,
+      "unknown": 15,
+      "measured": 235
+    },
+    {
+      "label": "Free To Play",
+      "older": 89,
+      "unknown": 15,
+      "measured": 156
+    },
+    {
+      "label": "Massively Multiplayer",
+      "older": 34,
+      "unknown": 5,
+      "measured": 78
+    },
+    {
+      "label": "Racing",
+      "older": 31,
+      "unknown": 1,
+      "measured": 61
+    },
+    {
+      "label": "Sports",
+      "older": 31,
+      "unknown": 3,
+      "measured": 60
+    },
+    {
+      "label": "Violent",
+      "older": 9,
+      "unknown": 1,
+      "measured": 9
+    },
+    {
+      "label": "Gore",
+      "older": 5,
+      "unknown": 0,
+      "measured": 5
+    },
+    {
+      "label": "Nudity",
+      "older": 3,
+      "unknown": 0,
+      "measured": 3
+    },
+    {
+      "label": "Accounting",
+      "older": 1,
+      "unknown": 0,
+      "measured": 1
+    },
+    {
+      "label": "Education",
+      "older": 1,
+      "unknown": 0,
+      "measured": 1
+    },
+    {
+      "label": "Software Training",
+      "older": 1,
+      "unknown": 0,
+      "measured": 1
+    }
+  ],
+  "cohorts": [
+    {
+      "year": "2013",
+      "points": [
+        {
+          "recent": 1,
+          "older": 0,
+          "unknown": 1,
+          "exited": 0,
+          "total": 2
+        },
+        {
+          "recent": 2,
+          "older": 0,
+          "unknown": 0,
+          "exited": 0,
+          "total": 2
+        },
+        {
+          "recent": 2,
+          "older": 0,
+          "unknown": 0,
+          "exited": 0,
+          "total": 2
+        }
+      ]
+    },
+    {
+      "year": "2014",
+      "points": [
+        {
+          "recent": 5,
+          "older": 3,
+          "unknown": 0,
+          "exited": 0,
+          "total": 8
+        },
+        {
+          "recent": 5,
+          "older": 3,
+          "unknown": 0,
+          "exited": 0,
+          "total": 8
+        },
+        {
+          "recent": 5,
+          "older": 3,
+          "unknown": 0,
+          "exited": 0,
+          "total": 8
+        }
+      ]
+    },
+    {
+      "year": "2015",
+      "points": [
+        {
+          "recent": 22,
+          "older": 7,
+          "unknown": 2,
+          "exited": 0,
+          "total": 31
+        },
+        {
+          "recent": 13,
+          "older": 16,
+          "unknown": 2,
+          "exited": 0,
+          "total": 31
+        },
+        {
+          "recent": 11,
+          "older": 18,
+          "unknown": 2,
+          "exited": 0,
+          "total": 31
+        }
+      ]
+    },
+    {
+      "year": "2016",
+      "points": [
+        {
+          "recent": 23,
+          "older": 17,
+          "unknown": 1,
+          "exited": 0,
+          "total": 41
+        },
+        {
+          "recent": 10,
+          "older": 30,
+          "unknown": 1,
+          "exited": 0,
+          "total": 41
+        },
+        {
+          "recent": 7,
+          "older": 33,
+          "unknown": 1,
+          "exited": 0,
+          "total": 41
+        }
+      ]
+    },
+    {
+      "year": "2017",
+      "points": [
+        {
+          "recent": 34,
+          "older": 37,
+          "unknown": 7,
+          "exited": 0,
+          "total": 78
+        },
+        {
+          "recent": 18,
+          "older": 53,
+          "unknown": 7,
+          "exited": 0,
+          "total": 78
+        },
+        {
+          "recent": 19,
+          "older": 52,
+          "unknown": 7,
+          "exited": 0,
+          "total": 78
+        }
+      ]
+    },
+    {
+      "year": "2018",
+      "points": [
+        {
+          "recent": 37,
+          "older": 34,
+          "unknown": 12,
+          "exited": 0,
+          "total": 83
+        },
+        {
+          "recent": 20,
+          "older": 51,
+          "unknown": 11,
+          "exited": 1,
+          "total": 83
+        },
+        {
+          "recent": 10,
+          "older": 61,
+          "unknown": 11,
+          "exited": 1,
+          "total": 83
+        }
+      ]
+    },
+    {
+      "year": "2019",
+      "points": [
+        {
+          "recent": 38,
+          "older": 37,
+          "unknown": 7,
+          "exited": 0,
+          "total": 82
+        },
+        {
+          "recent": 29,
+          "older": 47,
+          "unknown": 6,
+          "exited": 0,
+          "total": 82
+        },
+        {
+          "recent": 19,
+          "older": 57,
+          "unknown": 6,
+          "exited": 0,
+          "total": 82
+        }
+      ]
+    },
+    {
+      "year": "2020",
+      "points": [
+        {
+          "recent": 42,
+          "older": 35,
+          "unknown": 11,
+          "exited": 0,
+          "total": 88
+        },
+        {
+          "recent": 32,
+          "older": 47,
+          "unknown": 9,
+          "exited": 0,
+          "total": 88
+        },
+        {
+          "recent": 24,
+          "older": 56,
+          "unknown": 8,
+          "exited": 0,
+          "total": 88
+        }
+      ]
+    },
+    {
+      "year": "2021",
+      "points": [
+        {
+          "recent": 29,
+          "older": 21,
+          "unknown": 4,
+          "exited": 0,
+          "total": 54
+        },
+        {
+          "recent": 20,
+          "older": 30,
+          "unknown": 4,
+          "exited": 0,
+          "total": 54
+        },
+        {
+          "recent": 15,
+          "older": 35,
+          "unknown": 4,
+          "exited": 0,
+          "total": 54
+        }
+      ]
+    },
+    {
+      "year": "2022",
+      "points": [
+        {
+          "recent": 44,
+          "older": 15,
+          "unknown": 2,
+          "exited": 0,
+          "total": 61
+        },
+        {
+          "recent": 31,
+          "older": 29,
+          "unknown": 1,
+          "exited": 0,
+          "total": 61
+        },
+        {
+          "recent": 26,
+          "older": 34,
+          "unknown": 0,
+          "exited": 1,
+          "total": 61
+        }
+      ]
+    },
+    {
+      "year": "2023",
+      "points": [
+        {
+          "recent": 42,
+          "older": 25,
+          "unknown": 8,
+          "exited": 0,
+          "total": 75
+        },
+        {
+          "recent": 30,
+          "older": 40,
+          "unknown": 5,
+          "exited": 0,
+          "total": 75
+        },
+        {
+          "recent": 22,
+          "older": 47,
+          "unknown": 4,
+          "exited": 0,
+          "total": 73
+        }
+      ]
+    },
+    {
+      "year": "2024",
+      "points": [
+        {
+          "recent": 67,
+          "older": 22,
+          "unknown": 6,
+          "exited": 0,
+          "total": 95
+        },
+        {
+          "recent": 51,
+          "older": 33,
+          "unknown": 5,
+          "exited": 0,
+          "total": 89
+        },
+        {
+          "recent": 0,
+          "older": 0,
+          "unknown": 0,
+          "exited": 0,
+          "total": 0
+        }
+      ]
+    },
+    {
+      "year": "2025",
+      "points": [
+        {
+          "recent": 90,
+          "older": 33,
+          "unknown": 5,
+          "exited": 0,
+          "total": 128
+        },
+        {
+          "recent": 0,
+          "older": 0,
+          "unknown": 0,
+          "exited": 0,
+          "total": 0
+        },
+        {
+          "recent": 0,
+          "older": 0,
+          "unknown": 0,
+          "exited": 0,
+          "total": 0
+        }
+      ]
+    },
+    {
+      "year": "2026",
+      "points": [
+        {
+          "recent": 0,
+          "older": 0,
+          "unknown": 0,
+          "exited": 0,
+          "total": 0
+        },
+        {
+          "recent": 0,
+          "older": 0,
+          "unknown": 0,
+          "exited": 0,
+          "total": 0
+        },
+        {
+          "recent": 0,
+          "older": 0,
+          "unknown": 0,
+          "exited": 0,
+          "total": 0
+        }
+      ]
+    }
+  ],
+  "curves": [
+    {
+      "year": "2013",
+      "total": 2,
+      "remaining": [
+        2,
+        2,
+        2,
+        2
+      ]
+    },
+    {
+      "year": "2014",
+      "total": 8,
+      "remaining": [
+        8,
+        8,
+        8,
+        8
+      ]
+    },
+    {
+      "year": "2015",
+      "total": 31,
+      "remaining": [
+        31,
+        31,
+        31,
+        31
+      ]
+    },
+    {
+      "year": "2016",
+      "total": 41,
+      "remaining": [
+        41,
+        41,
+        41,
+        41
+      ]
+    },
+    {
+      "year": "2017",
+      "total": 78,
+      "remaining": [
+        78,
+        78,
+        78,
+        78
+      ]
+    },
+    {
+      "year": "2018",
+      "total": 83,
+      "remaining": [
+        83,
+        83,
+        82,
+        82
+      ]
+    },
+    {
+      "year": "2019",
+      "total": 82,
+      "remaining": [
+        82,
+        82,
+        82,
+        82
+      ]
+    },
+    {
+      "year": "2020",
+      "total": 88,
+      "remaining": [
+        88,
+        88,
+        88,
+        88
+      ]
+    },
+    {
+      "year": "2021",
+      "total": 54,
+      "remaining": [
+        54,
+        54,
+        54,
+        54
+      ]
+    },
+    {
+      "year": "2022",
+      "total": 61,
+      "remaining": [
+        61,
+        61,
+        61,
+        60
+      ]
+    },
+    {
+      "year": "2023",
+      "total": 73,
+      "remaining": [
+        73,
+        73,
+        73,
+        73
+      ]
+    }
+  ],
+  "durations": 21,
+  "quartiles": [
+    376,
+    606,
+    995
+  ]
+}
