@@ -8,7 +8,9 @@ import {
   type GameRecord,
 } from "./catalog";
 import {
+  daysBetweenUtc,
   formatDurationDays,
+  toUtcDate,
   formatUtcDate,
   formatUtcMonthYear,
 } from "./status-engine";
@@ -42,12 +44,32 @@ export function truncateTitleAtWord(title: string, max = 60): string {
   return sliced.trimEnd();
 }
 
-/**
- * Title & Meta Generator per Spec Section 9.2:
- * - Game Title: `Is {Game} Abandoned? Last Update {Mon YYYY} ({Status})` (<= 60 chars)
- * - "Last Update" is always lastShipAt (patch/build), never a bare developer post.
- */
-export function buildGameSeoMeta(game: GameRecord) {
+/** First full Search Console reporting day (Pacific time). Opt in after recording a baseline. */
+export function titleExperimentStart(now = new Date()): string | null {
+  const start = process.env.TITLE_EXPERIMENT_START;
+  if (!start || !/^\d{4}-\d{2}-\d{2}$/.test(start)) return null;
+  const date = new Date(start);
+  if (!Number.isFinite(+date) || date.toISOString().slice(0, 10) !== start) return null;
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Los_Angeles" }).format(now);
+  return start <= today ? start : null;
+}
+
+/** Most Steam app IDs end in zero. Use the tens digit for stable cohorts. */
+export function gameTitleTest(game: GameRecord, now = new Date()) {
+  const shipped = toUtcDate(getLastUpdateAt(game));
+  if (!game.indexable || !game.isEarlyAccess || game.status === "left_early_access" ||
+      !shipped || shipped > now || getAdjustedStatusLabel(game).activityScoreNote) return null;
+  const variant = Math.floor(game.appid / 10) % 2 === 0 ? "A" : "B";
+  const days = daysBetweenUtc(shipped, now);
+  const fullA = `Is ${game.name} Abandoned? Last Steam update ${days} day${days === 1 ? "" : "s"} ago`;
+  const a = fullA.length <= 60 ? fullA : `Is ${game.name} Abandoned? Updated ${days}d ago`;
+  const b = `${game.name} Early Access Status (${formatUtcMonthYear(shipped)})`;
+  // Apply the same eligibility rules to both groups. Keep the existing title for long names.
+  if (Math.max(a.length, b.length) > 60) return null;
+  return { variant, title: variant === "A" ? a : b } as const;
+}
+
+export function buildGameSeoMeta(game: GameRecord, now = new Date()) {
   const lastUpdateAt = getLastUpdateAt(game);
   const lastUpdateMonthYear = formatUtcMonthYear(lastUpdateAt);
   const adjusted = getAdjustedStatusLabel(game);
@@ -70,6 +92,8 @@ export function buildGameSeoMeta(game: GameRecord) {
       title = truncateTitleAtWord(statusOnlyTitle, 60);
     }
   }
+
+  if (titleExperimentStart(now)) title = gameTitleTest(game, now)?.title ?? title;
 
   const durationStr = formatDurationDays(game.eaDurationDays);
   const lastUpdateStr = formatUtcDate(lastUpdateAt);

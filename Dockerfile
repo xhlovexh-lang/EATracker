@@ -15,6 +15,7 @@ FROM deps AS crawler
 ENV NODE_ENV=production
 COPY tsconfig.json ./
 COPY crawler ./crawler
+COPY scripts/gsc-*.ts ./scripts/
 COPY src ./src
 COPY data ./data
 USER node
