@@ -62,3 +62,36 @@ export function collectionPaths(catalog: Pick<CatalogSnapshot, "games" | "genres
     ...catalog.genres.flatMap((genre) => genreCollections(genre, catalog.games)),
   ].filter((item) => item.indexable).map((item) => item.path);
 }
+
+/** Brief #7: this page lists 2026 Early Access graduations only. */
+function leftEaIn2026(game: GameRecord): boolean {
+  return Boolean(game.leftEaAt?.startsWith("2026-"));
+}
+
+export function listLeftEa2026(games: GameRecord[]): GameRecord[] {
+  return games
+    .filter((g) => (g.status === "left_early_access" || Boolean(g.leftEaAt)) && leftEaIn2026(g))
+    .sort((a, b) => (b.leftEaAt ?? "").localeCompare(a.leftEaAt ?? ""));
+}
+
+export function plannedGraduations(games: GameRecord[]) {
+  return games
+    .filter(
+      (g) =>
+        g.isEarlyAccess &&
+        !g.delisted &&
+        (g.plannedEaEndDate || g.planned10TimingText || g.plannedEaDurationText)
+    )
+    .sort((a, b) => {
+      const aTime = a.plannedEaEndDate ? new Date(a.plannedEaEndDate).getTime() : Number.MAX_SAFE_INTEGER;
+      const bTime = b.plannedEaEndDate ? new Date(b.plannedEaEndDate).getTime() : Number.MAX_SAFE_INTEGER;
+      if (aTime !== bTime) return aTime - bTime;
+      return (b.currentPlayers ?? 0) - (a.currentPlayers ?? 0);
+    });
+}
+
+export function quietGames(games: GameRecord[]) {
+  return games.filter(
+    (g) => g.status === "likely_abandoned" || g.status === "stalled"
+  );
+}

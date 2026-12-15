@@ -118,6 +118,21 @@ activityScore = round(
         </ul>
       </section>
 
+      <section id="badges" className="scroll-mt-24 rounded-xl border border-slate-800 bg-slate-900/60 p-6">
+        <h2 className="mb-3 text-lg font-bold text-slate-100">Sharing a live status badge</h2>
+        <p className="text-sm leading-relaxed text-slate-300">
+          Open a game page and choose <strong>Embed badge</strong>. Copy Markdown for a README,
+          HTML for your website or BBCode for forums that accept external SVG images.
+          Each badge links to the game’s activity history. On Steam or Discord, share the game
+          page URL directly if the platform blocks external images or embed code.
+        </p>
+        <p className="mt-3 text-sm leading-relaxed text-slate-400">
+          The badge shows public Steam activity. The update date uses the latest recorded patch
+          or public build. Developer announcements can affect the status without resetting that date.
+          We cache badges for six hours. Other sites may cache them longer.
+        </p>
+      </section>
+
       <nav
         aria-label="Related EA Tracker pages"
         className="rounded-xl border border-slate-800 bg-slate-950/50 p-5"

@@ -1,3 +1,4 @@
+import { quietGames } from "../../lib/collections";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { loadCatalog } from "../../lib/repository";
@@ -30,9 +31,7 @@ export default async function AbandonedEarlyAccessPage({
   const maxPriceFilter = params.maxPrice ? Number.parseInt(params.maxPrice, 10) : null;
   const catalog = await loadCatalog();
 
-  const allAbandonedOrStalled = catalog.games.filter(
-    (g) => g.status === "likely_abandoned" || g.status === "stalled"
-  );
+  const allAbandonedOrStalled = quietGames(catalog.games);
 
   const filtered = allAbandonedOrStalled.filter((g) => {
     if (genreFilter && !g.tags.includes(genreFilter)) return false;

@@ -1,3 +1,4 @@
+import { plannedGraduations } from "../../lib/collections";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { loadCatalog } from "../../lib/repository";
@@ -18,19 +19,7 @@ export default async function ComingTo10SoonPage() {
   const catalog = await loadCatalog();
   const now = Date.now();
 
-  const comingSoon = catalog.games
-    .filter(
-      (g) =>
-        g.isEarlyAccess &&
-        !g.delisted &&
-        (g.plannedEaEndDate || g.planned10TimingText || g.plannedEaDurationText)
-    )
-    .sort((a, b) => {
-      const aTime = a.plannedEaEndDate ? new Date(a.plannedEaEndDate).getTime() : Number.MAX_SAFE_INTEGER;
-      const bTime = b.plannedEaEndDate ? new Date(b.plannedEaEndDate).getTime() : Number.MAX_SAFE_INTEGER;
-      if (aTime !== bTime) return aTime - bTime;
-      return (b.currentPlayers ?? 0) - (a.currentPlayers ?? 0);
-    });
+  const comingSoon = plannedGraduations(catalog.games);
 
   const schema = buildItemListJsonLd({
     title: "Coming to 1.0 Soon — Planned Early Access Graduations",
