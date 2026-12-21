@@ -221,6 +221,8 @@ export const reports = pgTable("reports", {
 
 // Stable IDs allow per-game follows to be added without changing the subscription.
 export const subscribers = pgTable("subscribers", {
+  source: text("source").notNull().default("weekly"),
+  sourceAppid: integer("source_appid"),
   id: serial("id").primaryKey(),
   email: text("email").notNull().unique(),
   confirmationHash: text("confirmation_hash").unique(),
@@ -234,3 +236,38 @@ export const subscriberFollows = pgTable("subscriber_follows", {
   subscriberId: integer("subscriber_id").notNull().references(() => subscribers.id, { onDelete: "cascade" }),
   appid: integer("appid").notNull().references(() => games.appid, { onDelete: "cascade" }),
 }, (t) => [primaryKey({ columns: [t.subscriberId, t.appid] })]);
+
+// Weekly unsubscribe deletes the subscriber row, so game consent has its own lifecycle.
+export const gameAlerts = pgTable("game_alerts", {
+  id: serial("id").primaryKey(),
+  appid: integer("appid").notNull().references(() => games.appid, { onDelete: "cascade" }),
+  email: text("email").notNull(),
+  confirmationHash: text("confirmation_hash").unique(),
+  requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
+  confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+  unsubscribeToken: text("unsubscribe_token").notNull().unique(),
+  baseline: text("baseline"),
+  cursorAt: timestamp("cursor_at", { withTimezone: true }),
+}, t => [uniqueIndex("game_alert_recipient").on(t.appid, t.email)]);
+
+export const alertDeliveries = pgTable("alert_deliveries", {
+  alertId: integer("alert_id").notNull().references(() => gameAlerts.id, { onDelete: "cascade" }),
+  buildid: text("buildid").notNull(),
+  sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+}, t => [primaryKey({ columns: [t.alertId, t.buildid] })]);
+
+export const creatorInquiries = pgTable("creator_inquiries", {
+  id: serial("id").primaryKey(),
+  email: text("email").notNull(),
+  channel: text("channel").notNull(),
+  topics: text("topics").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const consentEvents = pgTable("consent_events", {
+  id: serial("id").primaryKey(),
+  event: text("event").notNull(),
+  appid: integer("appid"),
+  source: text("source").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});

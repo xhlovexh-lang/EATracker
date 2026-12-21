@@ -246,3 +246,40 @@ review_claim list
 审核时从 Steam 商店核对 AppID、开发工作室及官方站点。通过独立查到的工作室联系渠道确认申请人获授权代表游戏，核对收件邮箱。不要仅凭申请人提交的链接确认身份。审核通过后再执行带 `--send` 的命令，这会实际投递邮件。使用已有认领申请换码时核对新旧申请的邮箱和身份，用原认领 ID 执行 `renew`，再用新申请 ID 执行 `dismiss`。
 
 发布码只适用于该游戏，七天内可用一次。网页仅显示公开声明原文和日期，申请资料和发布码不会显示。开发者提交的内容不传入评分、状态、补丁时间或 Steam 公告判定逻辑。
+
+## 单款游戏提醒及创作者询价
+
+首批游戏由 `src/config/alert-pilot.ts` 控制。部署前先备份数据库，按现有部署方式执行
+`0004_growth` 迁移或运行新版爬虫的 `seed-migrate`。旧版网站可继续使用新增字段的默认值。
+网站和爬虫需指向同一数据库，并使用上方周报的 Resend 配置。确认公开分支采集正常后，
+在已安装爬虫服务的主机上安装提醒任务，并同步发布网站。
+
+```sh
+install -m 644 deploy/systemd/eatracker-alerts.{service,timer} /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now eatracker-alerts.timer
+systemctl list-timers eatracker-alerts.timer
+journalctl -u eatracker-alerts.service -n 20
+```
+
+每小时检查已入库的公开版本。发现时间取决于原有爬虫的抓取周期，任务本身不请求 Steam。
+确认时没有版本记录的游戏首次同步只建立基准。发送失败会保留进度供后续重试。
+监控日志中的 failed 数量。暂停发送可执行 `systemctl disable --now eatracker-alerts.timer`。
+切勿记录邮件 URL 中的 token。周报任务仍须独立运行。
+
+询价保存在 PostgreSQL，暂时没有自动通知、扣款或回复。工作日查看下列第一条查询，
+核对主题、价格、可交付日期及来源授权后人工回复。不要将工作邮箱导入订阅名单。
+样刊的三个链接依赖生产游戏目录，发布前检查对应历史页及 2026-w51 周报。
+
+```sql
+SELECT id, created_at, email, channel, topics FROM creator_inquiries ORDER BY id DESC LIMIT 30;
+
+SELECT date_trunc('week', created_at AT TIME ZONE 'UTC') AS week_utc,
+       event, source, appid, count(*) AS actions
+FROM consent_events GROUP BY 1,2,3,4 ORDER BY 1 DESC,2,3,4;
+```
+
+构建网站时设置 NEXT_PUBLIC_GA_MEASUREMENT_ID。浏览器事件包括 game_view、alert_click、
+alert_submit、newsletter_submit、creator_sample_view 和 creator_inquiry。提交事件表示接口已接受请求，
+重复提交也可能计入。确认及退订以 consent_events 为准，链接页不加载第三方分析脚本。
+确认数按订阅动作计算，不等于跨游戏去重访客数。询价不代表成交。

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { pageUrls, SITE_URL } from "../../lib/seo";
+import { pageUrls } from "../../lib/seo";
 
 export const metadata: Metadata = {
   title: "Contact Us",
@@ -14,18 +14,9 @@ export default function ContactPage() {
       <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-50">
         Contact EA Tracker
       </h1>
-      <p>
-        For game data corrections or to register an external developer roadmap/changelog URL (reviewed within 72 hours), please use our dedicated{" "}
-        <Link href="/report" className="text-emerald-400 underline">
-          Developer Correction Form
-        </Link>.
-      </p>
-      <p>
-        For press inquiries, dataset citations, or general questions, use this site:{" "}
-        <a href={SITE_URL} className="font-mono text-slate-200 hover:text-emerald-400">
-          {SITE_URL}
-        </a>
-      </p>
+      <p>Looking for a game? <Link href="/" className="text-emerald-300 underline">Search Steam titles</Link> or follow the <Link href="/this-week" className="text-emerald-300 underline">free weekly recap</Link>.</p>
+      <p>Developers can <Link href="/report" className="text-emerald-300 underline">report a correction</Link> for free or claim their game from its detail page.</p>
+      <p>For press and editorial inquiries, <Link href="/for-creators" className="text-emerald-300 underline">visit For creators</Link> to read a sample and contact us. For dataset citations, see our <Link href="/research" className="text-emerald-300 underline">public research</Link>.</p>
     </div>
   );
 }

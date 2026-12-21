@@ -1,4 +1,5 @@
 // Runs in CI's isolated Postgres network. Never call the real provider.
+import { checkAlerts } from "./check-alerts";
 import assert from "node:assert/strict";
 import { eq } from "drizzle-orm";
 import { getDb } from "../src/db";
@@ -32,6 +33,7 @@ async function check() {
   await unsubscribe(db, token(2));
   assert.equal((await deliverWeek(db, "2026-w51", "sample", send)).sent, 0);
   await db.delete(subscribers).where(eq(subscribers.email, pending));
+  await checkAlerts(db);
 }
 
 check().then(() => process.exit(0), (err) => { console.error(err); process.exit(1); });

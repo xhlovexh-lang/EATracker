@@ -3,13 +3,13 @@ import { and, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { CANONICAL_ORIGIN } from "../config/site";
 import type { DbClient } from "../db";
-import { subscribers } from "../db/schema";
+import { consentEvents, subscribers } from "../db/schema";
 
 const DAY = 86400_000;
 export const emailAddress = z.string().trim().max(254).email().toLowerCase();
 export const validToken = /^[a-f0-9]{64}$/;
-const token = () => randomBytes(32).toString("hex");
-const hash = (value: string) => createHash("sha256").update(value).digest("hex");
+export const token = () => randomBytes(32).toString("hex");
+export const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 export const newsletterReady = () => Boolean(process.env.RESEND_API_KEY && process.env.NEWSLETTER_FROM);
 
 export interface Message {
@@ -34,15 +34,16 @@ export async function sendEmail(message: Message, key: string) {
   if (!response.ok) throw new Error(`Email provider returned HTTP ${response.status}`);
 }
 
-export async function requestSubscription(db: DbClient, email: string, send = sendEmail) {
+export async function requestSubscription(db: DbClient, email: string, send = sendEmail, sourceAppid?: number, home = false) {
+  const source = sourceAppid ? "game" : home ? "home" : "weekly";
   const confirmation = token();
   const confirmationHash = hash(confirmation);
   const requestedAt = new Date();
   const [row] = await db.insert(subscribers).values({
-    email, confirmationHash, requestedAt, unsubscribeToken: token(),
+    email, source, sourceAppid, confirmationHash, requestedAt, unsubscribeToken: token(),
   }).onConflictDoUpdate({
     target: subscribers.email,
-    set: { confirmationHash, requestedAt },
+    set: { confirmationHash, requestedAt, source, sourceAppid: sourceAppid ?? null },
     setWhere: and(isNull(subscribers.confirmedAt),
       lt(subscribers.requestedAt, new Date(requestedAt.getTime() - 3600_000))),
   }).returning({ id: subscribers.id });
@@ -67,15 +68,22 @@ export async function requestSubscription(db: DbClient, email: string, send = se
 }
 
 export async function confirmSubscription(db: DbClient, value: string, now = new Date()) {
-  const rows = await db.update(subscribers).set({ confirmedAt: now, confirmationHash: null })
-    .where(and(eq(subscribers.confirmationHash, hash(value)), isNull(subscribers.confirmedAt),
-      gt(subscribers.requestedAt, new Date(now.getTime() - DAY))))
-    .returning({ id: subscribers.id });
-  return rows.length === 1;
+  return db.transaction(async tx => {
+    const [row] = await tx.update(subscribers).set({ confirmedAt: now, confirmationHash: null })
+      .where(and(eq(subscribers.confirmationHash, hash(value)), isNull(subscribers.confirmedAt),
+        gt(subscribers.requestedAt, new Date(now.getTime() - DAY))))
+      .returning({ appid: subscribers.sourceAppid, source: subscribers.source });
+    if (row) await tx.insert(consentEvents).values({ ...row, event: "newsletter_confirm" });
+    return Boolean(row);
+  });
 }
 
 export async function unsubscribe(db: DbClient, value: string) {
-  await db.delete(subscribers).where(eq(subscribers.unsubscribeToken, value));
+  await db.transaction(async tx => {
+    const [row] = await tx.delete(subscribers).where(eq(subscribers.unsubscribeToken, value))
+      .returning({ appid: subscribers.sourceAppid, source: subscribers.source });
+    if (row) await tx.insert(consentEvents).values({ ...row, event: "newsletter_unsubscribe" });
+  });
 }
 
 export async function removeExpiredRequests(db: DbClient) {

@@ -1,3 +1,4 @@
+import { alertPilot } from "../config/alert-pilot";
 import { CANONICAL_ORIGIN } from "../config/site";
 import {
   GAME_INTRO_OVERRIDES,
@@ -95,11 +96,14 @@ export function buildGameSeoMeta(game: GameRecord, now = new Date()) {
 
   if (titleExperimentStart(now)) title = gameTitleTest(game, now)?.title ?? title;
 
+  const graduatedPilot = alertPilot.has(game.appid) && game.status === "left_early_access";
+  if (graduatedPilot) title = truncateTitleAtWord(`${game.name} Updates After 1.0 | Steam Patch History`, 60);
   const durationStr = formatDurationDays(game.eaDurationDays);
   const lastUpdateStr = formatUtcDate(lastUpdateAt);
   const lastPostStr = formatUtcDate(game.lastDevPostAt);
 
-  const description = `${game.name} has been in Early Access for ${durationStr}. Last update: ${lastUpdateStr}. Last developer post: ${lastPostStr}. Updated ${game.patches12m} times in the past year. Status: ${adjusted.label}.`;
+  const period = graduatedPilot ? "was" : "has been";
+  const description = `${game.name} ${period} in Early Access for ${durationStr}. Last update: ${lastUpdateStr}. Last developer post: ${lastPostStr}. ${game.patches12m} patch notes in the past year. Status: ${adjusted.label}.`;
 
   return {
     title,

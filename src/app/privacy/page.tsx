@@ -35,6 +35,18 @@ export default function PrivacyPage() {
         during the weekly job.
       </p>
       <p>
+        Game alerts are separate from Early Access Weekly. We store your email, game ID,
+        confirmation status, private unsubscribe token and public build history for delivery.
+        Resend handles confirmation and alert emails. Unconfirmed links expire in 24 hours.
+        Unsubscribing removes that game subscription and its delivery records only.
+      </p>
+      <p>
+        We store your work email, channel URL and topics to respond to creator inquiries.
+        These requests do not enroll you in email updates. We record signup and conversion
+        events by entry point and game ID where applicable. We keep confirmation and
+        unsubscribe counts without email addresses or private tokens.
+      </p>
+      <p>
         We also use Google Analytics 4 (GA4) to measure anonymous page views and basic usage on this site (Measurement ID class <code className="font-mono">G-…</code>). GA4 may set cookies or use similar identifiers according to Google&apos;s policies; we do not use it to identify Steam accounts or sell personal data.
       </p>
       <p>

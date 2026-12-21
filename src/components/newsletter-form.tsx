@@ -2,7 +2,12 @@
 
 import { useState, type FormEvent } from "react";
 
-export function NewsletterForm({ gameSlug }: { gameSlug?: string }) {
+import { track } from "./growth-events";
+
+type Props = { gameSlug?: string; appid?: number; alert?: boolean; home?: boolean };
+
+export function NewsletterForm({ gameSlug, appid, alert, home }: Props) {
+  const source = appid ? "game" : home ? "home" : "weekly";
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const [success, setSuccess] = useState(false);
@@ -17,9 +22,10 @@ export function NewsletterForm({ gameSlug }: { gameSlug?: string }) {
       const response = await fetch("/api/newsletter", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, appid, source, kind: alert ? "alert" : "weekly" }),
       });
       if (response.ok) {
+        track(alert ? "alert_submit" : "newsletter_submit", source, appid);
         setSuccess(true);
         setMessage("Check your inbox for a confirmation link. Already confirmed? You're all set.");
       } else if (response.status === 429) {
@@ -36,6 +42,29 @@ export function NewsletterForm({ gameSlug }: { gameSlug?: string }) {
     }
   }
 
+  const signup = (
+    <>
+      {!success && (
+        <form onSubmit={submit} method="post" className="flex flex-wrap gap-2">
+          <input aria-label={alert ? "Game alert email" : "Weekly newsletter email"} type="email" name="email" required maxLength={254} autoComplete="email"
+            placeholder="you@example.com" className="min-w-0 flex-1 basis-48 rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm text-white" />
+          <button type="submit" disabled={pending} onClick={() => alert && track("alert_click", source, appid)}
+            className="rounded-lg bg-emerald-300 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-200 disabled:opacity-60">
+            {pending ? "Sending…" : alert ? "Email me when the next public build ships" : "Subscribe free"}
+          </button>
+        </form>
+      )}
+      <p role="status" className={`mt-2 text-sm ${success ? "text-emerald-300" : "text-amber-200"}`}>{message}</p>
+      <p className="mt-2 text-xs text-slate-400">Confirm by email. Unsubscribe anytime. <a href="/privacy" className="underline">Privacy</a></p>
+    </>
+  );
+  if (alert) return (
+    <div className="mt-4 border-t border-white/10 pt-4">
+      <p className="mb-2 text-sm text-slate-200">Free alerts for this game only. Developer posts alone never trigger an email.</p>
+      {signup}
+    </div>
+  );
+
   return (
     <section className="my-8 rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-emerald-950/40 to-slate-900 p-5 sm:p-7">
       <div className="grid items-center gap-5 md:grid-cols-2">
@@ -46,18 +75,7 @@ export function NewsletterForm({ gameSlug }: { gameSlug?: string }) {
           </p>
         </div>
         <div>
-          {!success && (
-            <form onSubmit={submit} method="post" className="flex flex-wrap gap-2">
-              <input aria-label="Email address" type="email" name="email" required maxLength={254} autoComplete="email"
-                placeholder="you@example.com" className="min-w-0 flex-1 basis-48 rounded-lg border border-slate-600 bg-slate-950 px-3 py-2 text-sm text-white" />
-              <button type="submit" disabled={pending}
-                className="rounded-lg bg-emerald-300 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-200 disabled:opacity-60">
-                {pending ? "Sending…" : "Subscribe free"}
-              </button>
-            </form>
-          )}
-          <p role="status" className={`mt-2 text-sm ${success ? "text-emerald-300" : "text-amber-200"}`}>{message}</p>
-          <p className="mt-2 text-xs text-slate-400">Confirm by email. Unsubscribe anytime. <a href="/privacy" className="underline">Privacy</a></p>
+          {signup}
         </div>
       </div>
       <div className="mt-4 flex flex-wrap gap-4 border-t border-slate-700/60 pt-3 text-sm text-emerald-300">

@@ -29,6 +29,8 @@ export async function GET() {
     "/coming-to-1-0-soon",
     "/stats",
     "/research",
+    "/for-creators",
+    "/for-creators/sample",
     "/research/early-access-abandonment-2026",
     "/methodology",
     ...ALL_PUBLIC_GUIDE_PATHS,

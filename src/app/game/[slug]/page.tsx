@@ -1,3 +1,5 @@
+import { GrowthView } from "../../../components/growth-events";
+import { alertPilot } from "../../../config/alert-pilot";
 import { getDb } from "../../../db";
 import { publishedStatement } from "../../../lib/developer-claims";
 import { NewsletterForm } from "../../../components/newsletter-form";
@@ -211,7 +213,7 @@ export default async function GameDetailPage({
             />
           </div>
 
-          <div className="flex-1 min-w-0">
+          <div className="w-full flex-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400 mb-2">
               <span className="font-mono">Steam AppID #{game.appid}</span>
               <span>·</span>
@@ -221,8 +223,39 @@ export default async function GameDetailPage({
             </div>
 
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-50 mb-3">
-              Is {game.name} Abandoned?
+              {alertPilot.has(game.appid) && game.status === "left_early_access"
+                ? `${game.name} Updates After 1.0`
+                : `Is ${game.name} Abandoned?`}
             </h1>
+
+            {alertPilot.has(game.appid) && (
+              <div className="mb-5">
+                <dl className="mt-4 grid gap-3 rounded-xl bg-slate-950/50 p-4 grid-cols-2">
+                  <div>
+                    <dt className="text-xs text-slate-300">Last public build · UTC</dt>
+                    <dd className="font-semibold text-emerald-300">
+                      <a className="hover:underline" href={`https://api.steamcmd.net/v1/info/${game.appid}`}>
+                        {game.lastBuildAt ? formatUtcDate(game.lastBuildAt) : "Not recorded"} ↗
+                      </a>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-slate-300">Last developer post · UTC</dt>
+                    <dd className="font-semibold text-sky-300">
+                      <a className="hover:underline" href={`https://store.steampowered.com/news/app/${game.appid}`}>
+                        {game.lastDevPostAt ? formatUtcDate(game.lastDevPostAt) : "Not recorded"} ↗
+                      </a>
+                    </dd>
+                  </div>
+                </dl>
+                <p className="mt-2 text-sm text-slate-300">
+                  Past 12 months · {game.posts12m} posts, {game.patches12m} classified as patch notes.
+                  {game.status === "left_early_access" && ` Since 1.0 · ${game.post10Patches} recorded patch notes.`}
+                  {" "}Public builds can ship without a post. Private work may continue.
+                </p>
+                {!game.delisted && <NewsletterForm key={game.appid} appid={game.appid} alert />}
+              </div>
+            )}
 
             <p className="text-sm text-slate-300 leading-relaxed mb-4">
               {introOverride?.paragraph ?? game.shortDescription}
@@ -276,6 +309,7 @@ export default async function GameDetailPage({
         </div>
       </section>
 
+      <GrowthView event="game_view" appid={game.appid} />
       {/* 2. First-Screen Verdict Card + Status Badge (Spec 8.1.2 & GEO Direct Answer Box) */}
       <section
         aria-label="Abandonment Status Verdict"
@@ -692,7 +726,7 @@ export default async function GameDetailPage({
 
       <EmbedBadge slug={game.slug} name={game.name} />
 
-      <NewsletterForm gameSlug={game.slug} />
+      <NewsletterForm appid={game.appid} gameSlug={game.slug} />
 
       {/* 9. Disclaimer & Developer Correction Callout (Spec 8.1.9) */}
       <section className="rounded-xl border border-slate-800/80 bg-slate-950 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-400">

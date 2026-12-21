@@ -1,0 +1,12 @@
+[Unit]
+Description=Send confirmed public build alerts
+Requires=docker.service
+Wants=network-online.target
+After=docker.service network-online.target
+OnFailure=eatracker-crawler-alert@alerts.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/eatracker/runtime.env
+ExecStart=/usr/bin/docker run --rm --init --pull=never --name eatracker-alerts --network ${CRAWLER_NETWORK} --env-file /etc/eatracker/crawler.env --env-file /etc/eatracker/newsletter.env --entrypoint node ${CRAWLER_IMAGE} --import tsx crawler/alerts.ts --send
+TimeoutStartSec=infinity

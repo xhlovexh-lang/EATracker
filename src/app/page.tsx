@@ -91,7 +91,7 @@ export default async function HomePage() {
             Is That Early Access Game Abandoned?
           </h1>
           <p className="mx-auto max-w-2xl text-base sm:text-lg text-slate-300 mb-8">
-            {catalogDescription(trackedCount)}
+            Did the game get an update, or just a developer post? Compare public builds and announcements across {trackedCount} Steam Early Access games.
           </p>
 
           <div className="mx-auto max-w-2xl text-left">
@@ -165,7 +165,7 @@ export default async function HomePage() {
       {/* Main Directory & List Entry Cards */}
       <div className="mx-auto max-w-6xl px-4 py-12 space-y-14">
         <ActivityLinks />
-        <NewsletterForm />
+        <NewsletterForm home />
         <section>
           <div className="flex items-center justify-between mb-5">
             <div>
