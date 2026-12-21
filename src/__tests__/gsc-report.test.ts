@@ -96,3 +96,20 @@ it("excludes experiment pages from rewrites and compares total clicks over total
   expect(report).toContain("| A | 2 | 1000 | 40 | 4.00% |");
   expect(report).toContain("| B | 1 | 100 | 8 | 8.00% |");
 });
+
+it("reports US and Canadian pilot pages with impression-weighted positions and zero rows", async () => {
+  const { pilotTable } = await import("../../scripts/gsc-render");
+  const report = pilotTable({ experimentStart: null, items: [
+    { appid: 108600, slug: "project-zomboid", name: "Project Zomboid", status: "active", variant: "A" },
+    { appid: 892970, slug: "valheim", name: "Valheim" },
+    { appid: 11, slug: "other", name: "Other" },
+  ] }, [
+    row(["/game/project-zomboid", "usa"], 1, 1, 6),
+    row(["/game/project-zomboid", "CAN"], 3, 0, 10),
+    row(["/game/project-zomboid", "gbr"], 1000, 300, 1),
+    row(["/game/other", "usa"], 800, 0),
+  ]);
+  expect(report).toContain("active | A | 1 | 3 | 4 | 1 | 25.00% | 9.00");
+  expect(report).toContain("/game/valheim | — | — | 0 | 0 | 0 | 0 | — | —");
+  expect(report).not.toContain("/game/other");
+});

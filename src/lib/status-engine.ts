@@ -66,14 +66,14 @@ export function formatUtcDate(date: Date | string | null | undefined): string {
   return d ? utcDateFormatter.format(d) : "Never";
 }
 
+// The search index formats thousands of experiment titles per request.
+const monthYearFormatter = new Intl.DateTimeFormat("en-US", {
+  month: "short", year: "numeric", timeZone: "UTC",
+});
+
 export function formatUtcMonthYear(date: Date | string | null | undefined): string {
   const d = toUtcDate(date);
-  if (!d) return "Unknown";
-  return d.toLocaleDateString("en-US", {
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+  return d ? monthYearFormatter.format(d) : "Unknown";
 }
 
 export function daysBetweenUtc(from: Date, to: Date): number {

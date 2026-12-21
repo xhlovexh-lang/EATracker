@@ -70,6 +70,14 @@ export function gameTitleTest(game: GameRecord, now = new Date()) {
   return { variant, title: variant === "A" ? a : b } as const;
 }
 
+export function gameHeading(game: GameRecord) {
+  if (alertPilot.has(game.appid)) {
+    if (game.status === "left_early_access") return `${game.name} Updates After 1.0`;
+    if (game.status === "active" || game.status === "slowing") return `${game.name} Last Update & Patch History`;
+  }
+  return `Is ${game.name} Abandoned?`;
+}
+
 export function buildGameSeoMeta(game: GameRecord, now = new Date()) {
   const lastUpdateAt = getLastUpdateAt(game);
   const lastUpdateMonthYear = formatUtcMonthYear(lastUpdateAt);
@@ -94,7 +102,12 @@ export function buildGameSeoMeta(game: GameRecord, now = new Date()) {
     }
   }
 
-  if (titleExperimentStart(now)) title = gameTitleTest(game, now)?.title ?? title;
+  const experiment = titleExperimentStart(now) ? gameTitleTest(game, now) : null;
+  if (experiment) title = experiment.title;
+  else if (alertPilot.has(game.appid) && !adjusted.activityScoreNote &&
+      (game.status === "active" || game.status === "slowing")) {
+    title = truncateTitleAtWord(gameHeading(game), 60);
+  }
 
   const graduatedPilot = alertPilot.has(game.appid) && game.status === "left_early_access";
   if (graduatedPilot) title = truncateTitleAtWord(`${game.name} Updates After 1.0 | Steam Patch History`, 60);
@@ -190,7 +203,9 @@ export function buildGameFaqItems(game: GameRecord): Array<{
   const eaStart = formatUtcDate(game.eaStartDate);
   const developerStatement = getDeveloperStatement(game);
 
-  let isAbandonedAnswer = `Based on public Steam records, ${game.name}'s last default-branch update was ${lastUpdateDate}.`;
+  let isAbandonedAnswer = game.lastBuildAt
+    ? `The latest public Steam build we recorded for ${game.name} was on ${formatUtcDate(game.lastBuildAt)}.`
+    : `We have no recorded public Steam build date for ${game.name}.`;
   if (developerStatement) {
     isAbandonedAnswer += ` On ${formatUtcDate(developerStatement.date)} the developer said "${developerStatement.quote}" (source: Steam announcement).`;
   }

@@ -1,11 +1,12 @@
+import { alertPilot } from "../src/config/alert-pilot";
 import { CANONICAL_ORIGIN } from "../src/config/site";
 import { shiftDay, type Row, type Window } from "./gsc-api";
 
-type Item = { slug: string; name: string; variant?: "A" | "B" };
+type Item = { appid?: number; status?: string; slug: string; name: string; variant?: "A" | "B" };
 export type Catalog = { items: Item[]; experimentStart: string | null };
 type Input = {
   period: Window; pages: Row[]; pairs: Row[]; catalog: Catalog;
-  listPaths: string[]; experimentPages?: Row[];
+  listPaths: string[]; regional?: Row[]; experimentPages?: Row[];
 };
 
 function pathOf(value: string) {
@@ -30,6 +31,34 @@ function table(headers: string[], rows: (number | string)[][]) {
   if (!rows.length) return "本期没有符合条件的记录。";
   return [headers, headers.map(() => "---"), ...rows]
     .map(cells => "| " + cells.map(c => escapeCell(String(c))).join(" | ") + " |").join("\n");
+}
+
+export function pilotTable(catalog: Catalog, regional: Row[]) {
+  const games = catalog.items.filter(g => g.appid != null && alertPilot.has(g.appid));
+  const targets = [
+    { path: "/longest-early-access-games", status: "时长榜", variant: "—" },
+    ...games.map(g => ({ path: "/game/" + g.slug, status: g.status ?? "—", variant: g.variant ?? "—" })),
+  ];
+  const rows = targets.map(({ path, status, variant }) => {
+    let usa = 0, can = 0, clicks = 0, weighted = 0;
+    for (const r of regional) {
+      const country = r.keys[1].toLowerCase();
+      if ((country !== "usa" && country !== "can") || pathOf(r.keys[0]) !== path) continue;
+      if (country === "usa") usa += r.impressions;
+      else can += r.impressions;
+      clicks += r.clicks;
+      weighted += r.impressions * r.position;
+    }
+    const total = usa + can;
+    return { total, cells: [path, status, variant, usa, can, total, clicks, percent(clicks, total),
+      total ? (weighted / total).toFixed(2) : "—"] };
+  });
+  return [
+    "## 美国和加拿大的试点页面",
+    `目录匹配 ${games.length}/${alertPilot.size} 款游戏。两国合计 CTR 按总点击和总展示计算，排名按展示加权。0 表示本期未返回展示。标题组沿用现有实验。`,
+    table(["页面", "状态", "标题组", "美国展示", "加拿大展示", "总展示", "点击", "CTR", "排名"],
+      rows.sort((a,b) => b.total - a.total).map(r => r.cells)),
+  ].join("\n\n");
 }
 
 export function renderReport(input: Input) {
@@ -102,6 +131,7 @@ export function renderReport(input: Input) {
       sections.push("复核样本量、排名变化和实验期间退出抢先体验的游戏，再决定保留哪套标题。");
     }
   } else sections.push("实验尚未启用。本期仅作为基线。");
+  if (input.regional) sections.push(pilotTable(catalog, input.regional));
   sections.push("页面指标来自独立的页面维度查询。查询与页面组合受 Google 隐私过滤和行数限制，无法覆盖所有搜索。");
   return sections.join("\n\n") + "\n";
 }

@@ -27,11 +27,15 @@ export const dynamic = "force-dynamic";
 
 const PAGE_PATH = "/longest-early-access-games";
 /** GSC keyword brief: longest early access + what-game-has-been-in-EA-the-longest intent. */
-const PAGE_TITLE =
-  "Longest Early Access Games on Steam — What Game Has Been in EA the Longest? | EA Tracker";
+const PAGE_TITLE = "Longest Early Access Games on Steam | Top 25 by Days";
 const H1 = "Longest Early Access Games on Steam";
-const PAGE_DESCRIPTION =
-  "See the longest early access games on Steam ranked by days in EA. Find what game has been in early access the longest, plus still-in-EA status and update activity from our tracker.";
+
+function rankingSummary(leader?: GameRecord) {
+  if (!leader?.eaStartDate || leader.eaDurationDays == null) {
+    return "Compare Steam games by days in Early Access, start dates and recent patches. See which games have reached 1.0.";
+  }
+  return `${leader.name} leads our Steam Early Access ranking at ${leader.eaDurationDays.toLocaleString("en-US")} days, since ${formatUtcDate(leader.eaStartDate)}. Compare the top 25 by start date and recent patches.`;
+}
 const FAQ_LONGEST_Q = "What game has been in early access the longest?";
 const FAQ_LONGEST_NOW_Q =
   "What are the longest early access games on Steam right now?";
@@ -64,16 +68,18 @@ function formatYearsInEa(days: number | null | undefined): string {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
+  const { games } = await loadCatalog();
+  const description = rankingSummary(listStillInEaByDuration(games)[0]);
   return {
     title: { absolute: PAGE_TITLE },
-    description: PAGE_DESCRIPTION,
+    description,
     alternates: {
       types: feedTypes(),
       canonical: `${SITE_URL}${PAGE_PATH}`,
     },
     openGraph: {
       title: PAGE_TITLE,
-      description: PAGE_DESCRIPTION,
+      description,
       url: `${SITE_URL}${PAGE_PATH}`,
       type: "website",
       siteName: SITE_NAME,
@@ -214,24 +220,18 @@ export default async function LongestEarlyAccessPage() {
   );
 
   const longestStatus = longest ? getAdjustedStatusLabel(longest).shortLabel : null;
-  const answerBox = longest
-    ? `Among the ${trackedCount.toLocaleString()} Steam Early Access games we track, the longest still-in-EA title is ${longest.name} (EA start ${formatUtcDate(longest.eaStartDate)} · ${formatDurationDays(longest.eaDurationDays)} / ${longest.eaDurationDays?.toLocaleString()} days · status ${longestStatus} · score ${longest.activityScore}/100). Long EA ≠ abandoned.`
-    : `Among the ${trackedCount.toLocaleString()} Steam Early Access games we track, we rank still-in-EA titles by days since Steam EA launch. Long EA ≠ abandoned. Last catalog sync: ${crawlDate}.`;
-
-  const h1Subline = longest
-    ? `Longest still-in-EA right now: ${longest.name} — ${formatYearsInEa(longest.eaDurationDays)} (updated ${monthYear}).`
-    : null;
+  const answerBox = rankingSummary(longest ?? undefined);
 
   const faqs: Array<{ question: string; answer: string }> = [
     {
       question: FAQ_LONGEST_Q,
-      answer:
-        "This ranking lists Steam Early Access titles by days since EA start among games we track. The #1 row is the current longest still-tracked title—open it for dates and status.",
+      answer: answerBox,
     },
     {
       question: FAQ_LONGEST_NOW_Q,
-      answer:
-        "Use the still-in-EA table on this page. It is generated from EA Tracker's catalog and refresh cadence—not a hand-picked blog list.",
+      answer: stillPreview.length
+        ? `The longest stays in our current catalog are ${stillPreview.map(g => g.name).join(", ")}. We rank games by days since their Steam Early Access start date.`
+        : "No games with a recorded Early Access start date are available.",
     },
     {
       question: FAQ_ABANDONED_Q,
@@ -255,7 +255,7 @@ export default async function LongestEarlyAccessPage() {
 
   const itemListSchema = buildItemListJsonLd({
     title: H1,
-    description: PAGE_DESCRIPTION,
+    description: rankingSummary(longest ?? undefined),
     url: `${SITE_URL}${PAGE_PATH}`,
     games: stillTopGames,
   });
@@ -265,11 +265,11 @@ export default async function LongestEarlyAccessPage() {
     <div className="mx-auto max-w-6xl px-4 py-10">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(itemListSchema) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(itemListSchema).replace(/</g, "\\u003c") }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema).replace(/</g, "\\u003c") }}
       />
 
       <div className="mb-8">
@@ -279,31 +279,18 @@ export default async function LongestEarlyAccessPage() {
         <h1 className="text-2xl sm:text-4xl font-extrabold text-slate-50 mb-2">
           {H1}
         </h1>
-        {h1Subline && (
-          <p className="mb-3 max-w-3xl text-sm sm:text-base font-medium text-amber-200/90">
-            {h1Subline}
-          </p>
-        )}
+        <p className="mb-3 text-base font-medium text-amber-200">{FAQ_LONGEST_Q}</p>
         <p className="max-w-3xl text-sm sm:text-base text-slate-300 leading-relaxed rounded-xl border border-amber-500/20 bg-amber-950/20 px-4 py-3">
-          {longest ? (
+          {longest?.eaStartDate && longest.eaDurationDays != null ? (
             <>
-              Among the {trackedCount.toLocaleString()} Steam Early Access games we
-              track, the longest still-in-EA title is{" "}
-              <Link
-                href={`/game/${longest.slug}`}
-                className="font-semibold text-slate-50 hover:text-emerald-300"
-              >
+              <Link href={`/game/${longest.slug}`} className="font-semibold text-slate-50 hover:text-emerald-300">
                 {longest.name}
               </Link>{" "}
-              (EA start {formatUtcDate(longest.eaStartDate)} ·{" "}
-              {formatDurationDays(longest.eaDurationDays)} /{" "}
-              {longest.eaDurationDays?.toLocaleString()} days · status{" "}
-              {longestStatus} · score {longest.activityScore}/100). Long EA ≠
-              abandoned.
+              has spent <strong>{longest.eaDurationDays.toLocaleString("en-US")} days</strong> in Steam Early Access
+              since {formatUtcDate(longest.eaStartDate)}, the longest among the games we track.
+              {" "}Its current activity status is {longestStatus}.
             </>
-          ) : (
-            answerBox
-          )}
+          ) : answerBox}
         </p>
       </div>
 
@@ -465,24 +452,7 @@ export default async function LongestEarlyAccessPage() {
             <div key={item.question}>
               <dt className="text-sm font-semibold text-slate-100">{item.question}</dt>
               <dd className="mt-1.5 text-sm text-slate-300 leading-relaxed">
-                {item.question === FAQ_LONGEST_Q && longest ? (
-                  <>
-                    This ranking lists Steam Early Access titles by days since EA
-                    start among games we track. The #1 row (
-                    <Link
-                      href={`/game/${longest.slug}`}
-                      className="text-emerald-300 hover:underline"
-                    >
-                      {longest.name}
-                    </Link>
-                    ) is the current longest still-tracked title—open it for dates
-                    and status. See also our{" "}
-                    <Link href="/methodology" className="text-emerald-300 hover:underline">
-                      methodology
-                    </Link>
-                    .
-                  </>
-                ) : item.question === FAQ_ABANDONED_Q ? (
+                {item.question === FAQ_ABANDONED_Q ? (
                   <>
                     Not by itself. Pair days-in-EA with recent updates and our
                     activity/abandonment signals on each game page, or browse{" "}

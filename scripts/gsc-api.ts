@@ -61,7 +61,7 @@ export function searchConsole(token: string, site: string) {
       const endDate = shiftDay(first && first < today ? first : today, -1);
       return { startDate: shiftDay(endDate, -27), endDate };
     },
-    async rows(period: Window, dimensions: ["page"] | ["query", "page"], rowLimit = 25000) {
+    async rows(period: Window, dimensions: ["page"] | ["query", "page"] | ["page", "country"], rowLimit = 25000) {
       const rows: Row[] = [];
       for (;;) {
         const result = await request({

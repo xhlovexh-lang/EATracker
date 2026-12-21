@@ -1,3 +1,4 @@
+import { alertPilot } from "../config/alert-pilot";
 import { NewsletterForm } from "../components/newsletter-form";
 import { ActivityLinks } from "../components/activity-pages";
 import type { Metadata } from "next";
@@ -39,6 +40,8 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function HomePage() {
   const catalog = await loadCatalog();
   const games = catalog.games;
+  const alertGames = games.filter(g => alertPilot.has(g.appid) && !g.adult && !g.delisted && g.indexable)
+    .sort((a, b) => a.name.localeCompare(b.name, "en"));
   const trackedCount = catalog.gameCount.toLocaleString("en-US");
   const GLOBAL_CATALOG_STATS = catalog.stats;
   const GENRE_CATEGORIES = catalog.genres;
@@ -165,6 +168,24 @@ export default async function HomePage() {
       {/* Main Directory & List Entry Cards */}
       <div className="mx-auto max-w-6xl px-4 py-12 space-y-14">
         <ActivityLinks />
+        {alertGames.length > 0 && (
+          <section id="game-alerts" className="rounded-2xl border border-slate-800 bg-slate-900/50 p-5 sm:p-7">
+            <h2 className="text-xl font-bold text-slate-50">Free Steam update alerts</h2>
+            <p className="mt-2 text-sm text-slate-300">
+              Choose a game to compare developer posts with public builds. Get an email when we detect a new build.
+            </p>
+            <ul className="mt-5 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2 lg:grid-cols-4">
+              {alertGames.map(game => (
+                <li key={game.appid}>
+                  <Link prefetch={false} href={`/game/${game.slug}#updates`}
+                    className="block border-t border-slate-800 py-2.5 text-emerald-300 hover:underline">
+                    {game.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         <NewsletterForm home />
         <section>
           <div className="flex items-center justify-between mb-5">
@@ -230,7 +251,7 @@ export default async function HomePage() {
                 Longest Early Access Games
               </h3>
               <p className="mt-1 text-xs text-slate-400 leading-relaxed">
-                See the longest early access titles on Steam ranked by days in EA—and what game has been in Early Access the longest.
+                Which Steam game has spent the most time in Early Access? Compare start dates, days in development and recent patches.
               </p>
               <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-amber-300">
                 View ranking <ArrowRight className="h-3.5 w-3.5" />

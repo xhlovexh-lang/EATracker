@@ -36,6 +36,7 @@ import {
   buildGameFaqItems,
   buildGameJsonLd,
   buildGameSeoMeta,
+  gameHeading,
   feedTypes,
   getGameIntroOverride,
 } from "../../../lib/seo";
@@ -227,13 +228,11 @@ export default async function GameDetailPage({
             </div>
 
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-50 mb-3">
-              {alertPilot.has(game.appid) && game.status === "left_early_access"
-                ? `${game.name} Updates After 1.0`
-                : `Is ${game.name} Abandoned?`}
+              {gameHeading(game)}
             </h1>
 
             {alertPilot.has(game.appid) && (
-              <div className="mb-5">
+              <div id="updates" className="mb-5 scroll-mt-24">
                 <dl className="mt-4 grid gap-3 rounded-xl bg-slate-950/50 p-4 grid-cols-2">
                   <div>
                     <dt className="text-xs text-slate-300">Last public build · UTC</dt>
@@ -255,7 +254,10 @@ export default async function GameDetailPage({
                 <p className="mt-2 text-sm text-slate-300">
                   Past 12 months · {game.posts12m} posts, {game.patches12m} classified as patch notes.
                   {game.status === "left_early_access" && ` Since 1.0 · ${game.post10Patches} recorded patch notes.`}
-                  {" "}Public builds can ship without a post. Private work may continue.
+                  {game.lastBuildAt && game.lastDevPostAt && game.lastDevPostAt.slice(0, 10) > game.lastBuildAt.slice(0, 10)
+                    ? " The latest post came after the last recorded public build."
+                    : " Public builds can ship without a post."}
+                  {game.status === "likely_abandoned" && " Private work may continue."}
                 </p>
                 {!game.delisted && <NewsletterForm key={game.appid} appid={game.appid} alert />}
               </div>

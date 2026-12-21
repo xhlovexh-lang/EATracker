@@ -96,3 +96,10 @@ it("requires a configured manual secret even with a legacy scheduler header", ()
   expect(auth({ authorization: "Bearer test-key" })).toBeNull();
   expect(auth({ "x-cron-secret": "test-key" })).toBeNull();
 });
+
+it("prioritizes overdue pilot games within the existing hot batch limit", async () => {
+  const { hotBatch } = await import("../../crawler/jobs");
+  expect(hotBatch([1,2,3,4], [5,1,6], 4)).toEqual([5,1,2,3]);
+  expect(hotBatch([1,2], [3], 1)).toEqual([1]);
+  expect(hotBatch([1,2,3,4,5,6], [7,8,9,10,11], 10)).toEqual([7,8,9,10,1,2,3,4,5,6]);
+});

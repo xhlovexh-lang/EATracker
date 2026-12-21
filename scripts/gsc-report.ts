@@ -15,9 +15,10 @@ async function main() {
   const api = searchConsole(await authenticate(), site);
   const now = new Date();
   const period = await api.period(now);
-  const [pages, pairs, index, lists] = await Promise.all([
+  const [pages, pairs, regional, index, lists] = await Promise.all([
     api.rows(period, ["page"]),
     api.rows(period, ["query", "page"]),
+    api.rows(period, ["page", "country"]),
     siteData("/api/search-index"),
     siteData("/sitemaps/lists.xml"),
   ]);
@@ -25,7 +26,7 @@ async function main() {
     source: z.literal("database"),
     experimentStart: z.iso.date().nullable(),
     items: z.array(z.object({
-      slug: z.string(), name: z.string(), variant: z.enum(["A", "B"]).optional(),
+      appid: z.number().int(), status: z.string(), slug: z.string(), name: z.string(), variant: z.enum(["A", "B"]).optional(),
     })).nonempty(),
   }).parse(await index.json());
   const listPaths = Array.from((await lists.text()).matchAll(/<loc>([^<]+)<\/loc>/g),
@@ -38,7 +39,7 @@ async function main() {
     experimentPages = startDate === period.startDate ? pages :
       await api.rows({ startDate, endDate: shiftDay(startDate, 27) }, ["page"]);
   }
-  const report = renderReport({ period, pages, pairs, listPaths, catalog, experimentPages });
+  const report = renderReport({ period, pages, pairs, regional, listPaths, catalog, experimentPages });
   const day = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Shanghai" }).format(now);
   const file = "docs/gsc/" + day + ".md";
   await mkdir("docs/gsc", { recursive: true, mode: 0o700 });

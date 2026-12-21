@@ -49,3 +49,26 @@ it("uses post-release titles only after graduation", () => {
   expect(buildGameSeoMeta({ ...game, status: "active", isEarlyAccess: true }).title)
     .not.toContain("After 1.0");
 });
+
+it("accepts exactly the twenty pilot IDs without changing weekly consent", async () => {
+  const { alertPilot } = await import("../config/alert-pilot");
+  vi.stubEnv("DATABASE_URL", "");
+  expect(alertPilot.size).toBe(20);
+  for (const appid of [671860, 1966720, 892970]) expect(alertPilot.has(appid)).toBe(true);
+  for (const appid of alertPilot) {
+    expect((await signup(request({ appid, kind: "alert", email: "reader@example.org" }))).status).toBe(503);
+  }
+});
+
+it("keeps title experiment assignments and distinguishes a post from a build", async () => {
+  const { gameHeading, gameTitleTest, buildGameFaqItems } = await import("../lib/seo");
+  const game = { ...getAllGames()[0], appid: 108600, name: "Project Zomboid", status: "active" as const,
+    isEarlyAccess: true, indexable: true, announcements: [], lastShipAt: "2026-12-18",
+    lastDevPostAt: "2026-12-18", lastBuildAt: "2026-12-14" };
+  const now = new Date("2026-12-22");
+  expect(gameHeading(game)).toContain("Last Update");
+  expect(gameHeading({ ...game, status: "stalled" })).toContain("Abandoned?");
+  expect(buildGameFaqItems(game)[0].answer).toContain("Dec 14, 2026");
+  vi.stubEnv("TITLE_EXPERIMENT_START", "2026-12-15");
+  expect(buildGameSeoMeta(game, now).title).toBe(gameTitleTest(game, now)?.title);
+});

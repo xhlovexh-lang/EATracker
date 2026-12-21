@@ -129,7 +129,10 @@ function mapDbRowToGameRecord(params: {
     posts12m: status?.posts12m ?? 0,
     patches12m: status?.patches12m ?? 0,
     post10Patches: status?.post10Patches ?? 0,
-    eaDurationDays: status?.eaDurationDays ?? evaluated.eaDurationDays,
+    // Ongoing stays grow every UTC day, even between crawler visits.
+    eaDurationDays: game.isEarlyAccess && game.eaStartDate && !game.leftEaAt
+      ? evaluated.eaDurationDays
+      : status?.eaDurationDays ?? evaluated.eaDurationDays,
     reasons: (status?.reasons as StatusReason[] | undefined) ?? evaluated.reasons,
     indexable: status?.indexable ?? evaluated.indexable,
     verdictSummary: evaluated.verdictSummary,

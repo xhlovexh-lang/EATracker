@@ -1,3 +1,4 @@
+import { alertPilot } from "../src/config/alert-pilot";
 import { asc, eq, inArray, sql } from "drizzle-orm";
 import { detectEvent } from "./events";
 import { getDb, type DbClient } from "../src/db";
@@ -416,6 +417,13 @@ export interface JobResult {
   trackedGames?: number;
 }
 
+// Reserve a small part of the existing hourly batch, including graduates
+// and stalled titles which would otherwise wait for a full store sweep.
+export function hotBatch(hot: number[], duePilot: number[], size: number) {
+  const slots = Math.min(4, Math.floor(size / 2));
+  return [...new Set([...duePilot.slice(0, slots), ...hot])].slice(0, size);
+}
+
 export async function runCrawlJob(
   job: CrawlJobName,
   batchSize = CRON_BATCH_SIZE,
@@ -573,7 +581,12 @@ export async function runCrawlJob(
           .where(sql`${gameStatus.status} IN ('active', 'slowing')`)
           .orderBy(orderSql)
           .limit(batchSize);
-        targetIds = hot.map((r) => r.appid);
+        const due = await db.select({ appid: games.appid }).from(games)
+          .where(sql`${inArray(games.appid, [...alertPilot])}
+            AND ${games.delisted} IS NOT TRUE
+            AND (${games.buildCheckedAt} IS NULL OR ${games.buildCheckedAt} < now() - interval '12 hours')`)
+          .orderBy(sql`${games.buildCheckedAt} ASC NULLS FIRST`, games.appid);
+        targetIds = hotBatch(hot.map(r => r.appid), due.map(r => r.appid), batchSize);
       } else {
         const rows = await db
           .select({ appid: games.appid })
