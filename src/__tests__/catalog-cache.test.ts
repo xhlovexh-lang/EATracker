@@ -38,3 +38,14 @@ it("propagates database failure and retries without caching the offline catalog"
   expect((await loadCatalog()).source).toBe("json-fallback");
   clearCatalogCache();
 });
+
+it("uses UTC month boundaries and retains the offline announcement list", async () => {
+  const { timelineTemplate, loadGameAnnouncements, loadCatalog } = await import("../lib/repository");
+  const bins = timelineTemplate(new Date("2027-01-01T00:10:00+08:00"));
+  expect(bins).toHaveLength(36);
+  expect(bins[0]).toMatchObject({ month: "2024-01", patches: 0, posts: 0 });
+  expect(bins[35].month).toBe("2026-12");
+  expect(Object.isFrozen(bins[0])).toBe(true);
+  const game = (await loadCatalog()).games.find(g => g.announcements.length)!;
+  expect(await loadGameAnnouncements(game)).toEqual(game.announcements);
+});

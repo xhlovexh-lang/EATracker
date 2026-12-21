@@ -60,13 +60,30 @@ function median(values: number[]): number | null {
   return sorted[mid]!;
 }
 
+// Snapshots are immutable. Let the index go with its catalog on invalidation.
+const peerIndexes = new WeakMap<GameRecord[], Map<string, GameRecord[]>>();
+
+function genrePeers(pool: GameRecord[], slug: string) {
+  let index = peerIndexes.get(pool);
+  if (!index) {
+    index = new Map<string, GameRecord[]>();
+    for (const item of pool) {
+      if (!item.isEarlyAccess || item.adult || item.delisted) continue;
+      const genre = resolvePrimaryGenre(item);
+      if (!genre || genre.slug === "early-access") continue;
+      const group = index.get(genre.slug) ?? [];
+      group.push(item);
+      index.set(genre.slug, group);
+    }
+    peerIndexes.set(pool, index);
+  }
+  return index.get(slug) ?? [];
+}
+
 export function getGameComparison(game: GameRecord, pool: GameRecord[], now = new Date()) {
   const genre = resolvePrimaryGenre(game);
   const peers = genre && genre.slug !== "early-access"
-    ? pool.filter((other) =>
-        other.appid !== game.appid && other.isEarlyAccess && !other.adult && !other.delisted &&
-        resolvePrimaryGenre(other)?.slug === genre.slug
-      )
+    ? genrePeers(pool, genre.slug).filter(other => other.appid !== game.appid)
     : [];
 
   function updateAge(item: GameRecord) {

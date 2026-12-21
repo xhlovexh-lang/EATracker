@@ -30,6 +30,7 @@ import {
   findGameBySlug,
   getTopGamesForStaticParams,
   loadCatalog,
+  loadGameAnnouncements,
 } from "../../../lib/repository";
 import {
   buildGameFaqItems,
@@ -131,7 +132,10 @@ export default async function GameDetailPage({
   const badgeStatus = adjustedStatus.activityScoreNote ? "stalled" : game.status;
   const statusMeta = STATUS_META[badgeStatus];
   // Developer submissions are display-only. Never feed them into scoring or Steam evidence.
-  const roadmap = await publishedStatement(getDb(), game.appid);
+  const [roadmap, announcements] = await Promise.all([
+    publishedStatement(getDb(), game.appid),
+    loadGameAnnouncements(game),
+  ]);
   const developerStatement = getDeveloperStatement(game);
   const introOverride = getGameIntroOverride(game.appid);
   const lastUpdateAt = getLastUpdateAt(game);
@@ -148,7 +152,7 @@ export default async function GameDetailPage({
         ? `$${(game.priceCents / 100).toFixed(2)} USD`
         : "—";
 
-  const latestAnnouncement = game.announcements[0] ?? null;
+  const latestAnnouncement = announcements[0] ?? null;
   const latestPostKind =
     latestAnnouncement && (latestAnnouncement.isPatch || latestAnnouncement.isPatchHeuristic)
       ? "patch notes"
@@ -615,13 +619,13 @@ export default async function GameDetailPage({
           </div>
         </div>
 
-        {game.announcements.length === 0 ? (
+        {announcements.length === 0 ? (
           <p className="text-sm text-slate-400 py-4">
             No developer announcements found in the `steam_community_announcements` feed.
           </p>
         ) : (
           <div className="divide-y divide-slate-800">
-            {game.announcements.slice(0, 10).map((item) => (
+            {announcements.slice(0, 10).map((item) => (
               <article key={item.gid} className="py-4 first:pt-0 last:pb-0">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                   <div className="flex items-center gap-2">

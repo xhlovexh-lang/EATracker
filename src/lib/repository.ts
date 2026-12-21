@@ -33,37 +33,41 @@ const monthLabel = new Intl.DateTimeFormat("en-US", {
   month: "short", year: "2-digit", timeZone: "UTC",
 });
 
-function generate36MonthTimeline(
-  announcements: GameAnnouncement[],
-  refDate = new Date()
-): MonthlyActivityBin[] {
-  const bins: MonthlyActivityBin[] = [];
-  const map = new Map<string, MonthlyActivityBin>();
+// Share immutable empty bins across the catalog. Only months with activity need
+// their own objects. Calendar labels and PostgreSQL buckets both use UTC.
+export function timelineTemplate(now = new Date()): MonthlyActivityBin[] {
+  return Array.from({ length: 36 }, (_, i) => {
+    const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 35 + i, 1));
+    return Object.freeze({
+      month: date.toISOString().slice(0, 7), label: monthLabel.format(date), patches: 0, posts: 0,
+    });
+  });
+}
 
-  for (let i = 35; i >= 0; i--) {
-    const d = new Date(Date.UTC(refDate.getUTCFullYear(), refDate.getUTCMonth() - i, 1));
-    const ym = d.toISOString().slice(0, 7);
-    const label = monthLabel.format(d);
-    const bin: MonthlyActivityBin = { month: ym, label, patches: 0, posts: 0 };
-    bins.push(bin);
-    map.set(ym, bin);
-  }
+function announcement(item: typeof newsItems.$inferSelect): GameAnnouncement {
+  return {
+    gid: item.gid, title: item.title, url: item.url, date: item.date.toISOString(),
+    tags: item.tags ?? [], isPatch: item.isPatch, isPatchHeuristic: item.isPatchHeuristic,
+    excerpt: item.excerpt ?? "",
+  };
+}
 
-  for (const a of announcements) {
-    const ym = a.date.slice(0, 7);
-    const bin = map.get(ym);
-    if (!bin) continue;
-    if (a.isPatch || a.isPatchHeuristic) bin.patches += 1;
-    else bin.posts += 1;
-  }
-
-  return bins;
+// The catalog only carries statement candidates. Fetch the visible history
+// through the existing (appid, date) index for the requested title.
+export async function loadGameAnnouncements(game: GameRecord): Promise<GameAnnouncement[]> {
+  const db = getDb();
+  if (!db) return game.announcements;
+  const news = await db.select().from(newsItems).where(eq(newsItems.appid, game.appid))
+    .orderBy(desc(newsItems.date), desc(newsItems.gid)).limit(12);
+  return news.map(announcement);
 }
 
 function mapDbRowToGameRecord(params: {
   game: typeof games.$inferSelect;
   status: typeof gameStatus.$inferSelect | null;
   announcements: GameAnnouncement[];
+  totalPosts?: number;
+  timeline?: MonthlyActivityBin[];
 }): GameRecord {
   const { game, status, announcements } = params;
   const totalReviews = game.totalReviews ?? 0;
@@ -79,7 +83,7 @@ function mapDbRowToGameRecord(params: {
     patches12m: status?.patches12m ?? 0,
     post10Patches: status?.post10Patches ?? 0,
     totalReviews,
-    totalPosts: Math.max(announcements.length, status?.posts12m ?? 0, 0),
+    totalPosts: Math.max(params.totalPosts ?? announcements.length, status?.posts12m ?? 0, 0),
     adult: game.adult ?? false,
     delisted: game.delisted ?? false,
     externalUpdatesUrl: game.externalUpdatesUrl,
@@ -132,8 +136,8 @@ function mapDbRowToGameRecord(params: {
     statusChangedAt: iso(status?.statusChangedAt) ?? new Date().toISOString(),
     storeCheckedAt: iso(game.storeCheckedAt),
     newsCheckedAt: iso(game.newsCheckedAt),
-    announcements: announcements.slice(0, 12),
-    monthlyTimeline: generate36MonthTimeline(announcements),
+    announcements,
+    monthlyTimeline: params.timeline ?? timelineTemplate(),
   };
 }
 
@@ -152,34 +156,50 @@ async function loadGamesFromDb(): Promise<GameRecord[] | null> {
 
   if (rows.length === 0) throw new Error("Database catalog is empty");
 
-  const news = await db
-    .select()
-    .from(newsItems)
-    .orderBy(desc(newsItems.date));
-
-  const newsByApp = new Map<number, GameAnnouncement[]>();
-  for (const item of news) {
-    const list = newsByApp.get(item.appid) ?? [];
-    list.push({
-      gid: item.gid,
-      title: item.title,
-      url: item.url,
-      date: item.date.toISOString(),
-      tags: item.tags ?? [],
-      isPatch: item.isPatch,
-      isPatchHeuristic: item.isPatchHeuristic,
-      excerpt: item.excerpt ?? "",
-    });
-    newsByApp.set(item.appid, list);
+  const template = timelineTemplate();
+  const months = new Map(template.map((bin, i) => [bin.month, i]));
+  const timelines = new Map<number, MonthlyActivityBin[]>();
+  const totals = new Map<number, number>();
+  // Fold all older news into one bucket per game. It still counts for indexing.
+  const start = template[0].month + "-01T00:00:00Z";
+  const counts = await db.execute<{ appid: number; month: string | null; patches: number; posts: number }>(sql`
+    SELECT appid,
+      CASE WHEN date >= ${start}::timestamptz THEN to_char(date AT TIME ZONE 'UTC', 'YYYY-MM') END AS month,
+      (count(*) FILTER (WHERE is_patch OR is_patch_heuristic))::int AS patches,
+      (count(*) FILTER (WHERE NOT (is_patch OR is_patch_heuristic)))::int AS posts
+    FROM news_items GROUP BY 1, 2
+  `);
+  for (const { appid, month, patches, posts } of counts.rows) {
+    totals.set(appid, (totals.get(appid) ?? 0) + patches + posts);
+    const index = month && months.get(month);
+    if (typeof index !== "number") continue;
+    const bins = timelines.get(appid) ?? template.slice();
+    bins[index] = { ...template[index], patches, posts };
+    timelines.set(appid, bins);
   }
 
-  return rows.map(({ game, status }) =>
-    mapDbRowToGameRecord({
-      game,
-      status,
-      announcements: newsByApp.get(game.appid) ?? [],
-    })
-  );
+  // Preserve getDeveloperStatement's latest-12 rule for list badges and SEO.
+  const candidates = await db.select().from(newsItems).where(sql`
+    title ILIKE '%abandon%' AND NOT is_patch AND NOT is_patch_heuristic
+    AND gid IN (
+      SELECT recent.gid FROM news_items recent
+      WHERE recent.appid = ${newsItems.appid}
+      ORDER BY recent.date DESC, recent.gid DESC LIMIT 12
+    )
+  `).orderBy(desc(newsItems.date), desc(newsItems.gid));
+  const statements = new Map<number, GameAnnouncement[]>();
+  for (const item of candidates) {
+    const list = statements.get(item.appid) ?? [];
+    list.push(announcement(item));
+    statements.set(item.appid, list);
+  }
+
+  return rows.map(({ game, status }) => mapDbRowToGameRecord({
+    game, status,
+    announcements: statements.get(game.appid) ?? [],
+    totalPosts: totals.get(game.appid) ?? 0,
+    timeline: timelines.get(game.appid) ?? template.slice(),
+  }));
 }
 
 export type CatalogSource = "database" | "json-fallback";

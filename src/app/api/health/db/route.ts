@@ -6,6 +6,9 @@ import { getImportedGamesJsonCount } from "../../../../lib/catalog";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+// A successful bootstrap is valid for this process. Never run DDL on every probe.
+let bootstrap: ReturnType<typeof ensureSchema> | undefined;
+
 /**
  * Preview/production check that Postgres is reachable.
  * Returns game row count only — never echoes connection strings or secrets.
@@ -28,8 +31,9 @@ export async function GET() {
   }
 
   // Ensure tables exist (idempotent) so a fresh database reports a real count.
-  const migrated = await ensureSchema();
+  const migrated = await (bootstrap ??= ensureSchema());
   if (!migrated.ok) {
+    bootstrap = undefined;
     return NextResponse.json(
       {
         ok: false,
