@@ -25,8 +25,8 @@ describe("Early Access plan HTML parser", () => {
 });
 
 describe("discovery & indexability constants", () => {
-  it("targets ~8000 EA games and prebuilds only the top 500", () => {
-    expect(DISCOVERY_TARGET_GAMES).toBe(8000);
+  it("targets ~10000 EA games and prebuilds only the top 500", () => {
+    expect(DISCOVERY_TARGET_GAMES).toBe(10000);
     expect(PREBUILD_GAME_LIMIT).toBe(500);
   });
 

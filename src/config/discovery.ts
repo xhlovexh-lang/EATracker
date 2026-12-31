@@ -1,8 +1,8 @@
 /**
- * Gradual catalog expansion toward ~8,000 real Early Access games
+ * Gradual catalog expansion toward ~10,000 real Early Access games
  * (Steam genre 70, excluding unreleased / never-EA titles).
  */
-export const DISCOVERY_TARGET_GAMES = 8_000;
+export const DISCOVERY_TARGET_GAMES = 10_000;
 
 /** Games pre-rendered at build time; the rest are on-demand ISR. */
 export const PREBUILD_GAME_LIMIT = 500;
