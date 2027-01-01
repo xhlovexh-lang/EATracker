@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   output: "standalone",
   // Keep ISR on disk and bound the in-process copy on the 768 MiB VPS container.
-  cacheMaxMemorySize: 8 * 1024 * 1024,
+  cacheMaxMemorySize: 24 * 1024 * 1024,
   serverExternalPackages: ["undici", "p-queue", "pg"],
   images: {
     unoptimized: true,
