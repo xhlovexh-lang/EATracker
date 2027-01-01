@@ -456,9 +456,10 @@ export default async function HomePage() {
             </Link>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {GENRE_CATEGORIES.map((genre) => (
+            {GENRE_CATEGORIES.slice(0, 24).map((genre) => (
               <Link
                 key={genre.slug}
+                prefetch={false}
                 href={`/genre/${genre.slug}`}
                 className="rounded-xl border border-slate-800 bg-slate-900/50 p-4 hover:border-emerald-500/40 hover:bg-slate-900 transition-colors"
               >
@@ -474,6 +475,25 @@ export default async function HomePage() {
               </Link>
             ))}
           </div>
+          {GENRE_CATEGORIES.length > 24 && (
+            <details className="mt-4 rounded-xl border border-slate-800 bg-slate-900/40 p-4">
+              <summary className="cursor-pointer text-xs font-semibold text-emerald-300 hover:underline">
+                Browse all {GENRE_CATEGORIES.length} Steam genre &amp; tag directories
+              </summary>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {GENRE_CATEGORIES.slice(24).map((genre) => (
+                  <Link
+                    key={genre.slug}
+                    prefetch={false}
+                    href={`/genre/${genre.slug}`}
+                    className="rounded-md border border-slate-800 bg-slate-950/70 px-2.5 py-1 text-xs text-slate-300 hover:border-emerald-500/50 hover:text-emerald-300"
+                  >
+                    {genre.name} ({genre.gameCount})
+                  </Link>
+                ))}
+              </div>
+            </details>
+          )}
         </section>
       </div>
     </div>

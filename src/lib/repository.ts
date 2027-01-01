@@ -218,11 +218,12 @@ export interface CatalogSnapshot {
 // App pages and route handlers can load separate module instances on the VPS.
 // Share the cache within this server process so /api/revalidate clears both.
 type CatalogCache = {
-  snapshot?: { expiresAt: number; value: CatalogSnapshot };
+  snapshot?: { expiresAt: number; staleUntil: number; value: CatalogSnapshot };
   pending?: Promise<CatalogSnapshot>;
 };
 const server = globalThis as typeof globalThis & { eatrackerCatalog?: CatalogCache };
-const CATALOG_CACHE_MS = 60_000;
+const CATALOG_CACHE_MS = 300_000;
+const CATALOG_STALE_MS = 1_800_000;
 
 export function clearCatalogCache() {
   // Detach any reads still in flight, which may return pre-crawl data.
@@ -245,14 +246,46 @@ async function readCatalog(): Promise<CatalogSnapshot> {
 export async function loadCatalog(options?: { bypassCache?: boolean }): Promise<CatalogSnapshot> {
   if (options?.bypassCache) clearCatalogCache();
   const cache = (server.eatrackerCatalog ??= {});
-  if (cache.snapshot && cache.snapshot.expiresAt > Date.now()) return cache.snapshot.value;
+  const now = Date.now();
+  if (cache.snapshot) {
+    if (cache.snapshot.expiresAt > now) return cache.snapshot.value;
+    if (cache.snapshot.staleUntil > now) {
+      // Stale-while-revalidate: serve immediately and refresh once in background.
+      if (!cache.pending) {
+        const gen = cache;
+        gen.pending = readCatalog()
+          .then((value) => {
+            const refreshedAt = Date.now();
+            gen.snapshot = {
+              expiresAt: refreshedAt + CATALOG_CACHE_MS,
+              staleUntil: refreshedAt + CATALOG_CACHE_MS + CATALOG_STALE_MS,
+              value,
+            };
+            return value;
+          })
+          .catch((err) => {
+            console.error("[catalog] background refresh failed:", err);
+            return gen.snapshot!.value;
+          })
+          .finally(() => {
+            delete gen.pending;
+          });
+      }
+      return cache.snapshot.value;
+    }
+  }
   if (cache.pending) return cache.pending;
 
   // Coalesce simultaneous cold requests. Only write to this cache generation.
   cache.pending = readCatalog();
   try {
     const value = await cache.pending;
-    cache.snapshot = { expiresAt: Date.now() + CATALOG_CACHE_MS, value };
+    const refreshedAt = Date.now();
+    cache.snapshot = {
+      expiresAt: refreshedAt + CATALOG_CACHE_MS,
+      staleUntil: refreshedAt + CATALOG_CACHE_MS + CATALOG_STALE_MS,
+      value,
+    };
     return value;
   } finally {
     delete cache.pending;
