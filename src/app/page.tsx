@@ -61,15 +61,41 @@ export default async function HomePage() {
 
   const websiteJsonLd = {
     "@context": "https://schema.org",
-    "@type": "WebSite",
-    name: "EA Tracker",
-    url: SITE_URL,
-    description: catalogDescription(trackedCount),
-    potentialAction: {
-      "@type": "SearchAction",
-      target: `${SITE_URL}/abandoned-early-access-games?q={search_term_string}`,
-      "query-input": "required name=search_term_string",
-    },
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": `${SITE_URL}/#organization`,
+        name: "EA Tracker",
+        url: SITE_URL,
+        description:
+          "Automated daily tracker of Steam Early Access game updates, patch histories, developer announcements, and 1.0 graduations.",
+      },
+      {
+        "@type": "WebSite",
+        "@id": `${SITE_URL}/#website`,
+        name: "EA Tracker",
+        url: SITE_URL,
+        description: catalogDescription(trackedCount),
+        publisher: { "@id": `${SITE_URL}/#organization` },
+        potentialAction: {
+          "@type": "SearchAction",
+          target: `${SITE_URL}/abandoned-early-access-games?q={search_term_string}`,
+          "query-input": "required name=search_term_string",
+        },
+      },
+      {
+        "@type": "Dataset",
+        "@id": `${SITE_URL}/#dataset`,
+        name: "Steam Early Access Update & Abandonment Database",
+        description: catalogDescription(trackedCount),
+        url: SITE_URL,
+        isAccessibleForFree: true,
+        creator: { "@id": `${SITE_URL}/#organization` },
+        dateModified: GLOBAL_CATALOG_STATS.lastGlobalSyncUtc,
+        measurementTechnique:
+          "Daily automated tracking of official Steam store metadata, Steam News announcements, and public depot build timestamps.",
+      },
+    ],
   };
 
   return (
